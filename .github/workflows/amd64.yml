@@ -32,3 +32,33 @@ jobs:
             build/linux-*/*.log
           include-hidden-files: true
           if-no-files-found: warn
+  debian-recovery:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: kernel-nc-amd64-universal
+          path: artifacts
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y qemu-system-x86 ovmf xorriso
+      - run: |
+          image=debian-13-genericcloud-amd64-20261130-2678.qcow2
+          curl --fail --silent --show-error --location --retry 3 \
+            "https://cloud.debian.org/images/cloud/trixie/20261130-2678/$image" -o "$image"
+          printf '%s  %s\n' f5bb8e84eb2b99de53f38b2cfaad68364bdcebace3007235c367678f03b628d18b09fc20ee214c25c85a6f3e6eb4cdb68fce9978337e8939ca1f35d76ecf8407 "$image" \
+            | sha512sum --strict -c -
+          shopt -s nullglob
+          packages=(artifacts/linux-*/linux-image-*-kernel-nc-alpha_*.deb)
+          test "${#packages[@]}" -eq 1
+          (cd "$(dirname "${packages[0]}")" && sha256sum --strict -c SHA256SUMS)
+          scripts/smoke-debian "$image" "${packages[0]}" /usr/share/OVMF/OVMF_CODE_4M.fd
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: kernel-nc-debian-recovery
+          path: artifacts/linux-*/*.debian-qemu.log
+          if-no-files-found: warn

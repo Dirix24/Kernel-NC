@@ -1,0 +1,116 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-2.0-only
+set -euo pipefail
+
+if (( $# != 3 )); then
+    echo 'Uso: scripts/smoke-debian DEBIAN_AMD64.qcow2 PAQUETE_IMAGEN.deb OVMF_CODE.fd' >&2
+    exit 2
+fi
+disk=$(realpath "$1")
+package=$(realpath "$2")
+firmware=$(realpath "$3")
+[[ -s $disk && -s $firmware && $(dpkg-deb -f "$package" Architecture) == amd64 ]]
+package_name=$(dpkg-deb -f "$package" Package)
+[[ $package_name =~ ^linux-image-6\.12\.[0-9]+-kernel-nc-alpha$ ]]
+
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+mkdir "$tmp/seed"
+cp "$package" "$tmp/seed/kernel.deb"
+printf 'instance-id: kernel-nc-validation\nlocal-hostname: kernel-nc-validation\n' > "$tmp/seed/meta-data"
+printf 'version: 2\nethernets: {}\n' > "$tmp/seed/network-config"
+cat > "$tmp/seed/user-data" <<'YAML'
+#cloud-config
+write_files:
+  - path: /etc/systemd/system/kernel-nc-lifecycle.service
+    content: |
+      [Unit]
+      Description=Kernel-NC package lifecycle test
+      After=local-fs.target
+      [Service]
+      Type=oneshot
+      ExecStart=/usr/local/sbin/kernel-nc-lifecycle
+      TimeoutStartSec=480
+      [Install]
+      WantedBy=multi-user.target
+  - path: /usr/local/sbin/kernel-nc-lifecycle
+    permissions: '0755'
+    content: |
+      #!/bin/bash
+      set -Eeuo pipefail
+      exec > /dev/ttyS0 2>&1
+      trap 'echo KERNEL_NC_DEBIAN_FAILED; systemctl --no-block poweroff' ERR
+
+      state=/var/lib/kernel-nc-validation
+      mkdir -p "$state"
+      select_kernel() {
+          local release=$1 id
+          id=$(awk -F "'" -v release="$release" '
+              $1 ~ /^submenu / { submenu=$4 }
+              $1 ~ /^[[:space:]]+menuentry / &&
+                  index($4, "gnulinux-" release "-advanced-") == 1 {
+                  print submenu ">" $4
+                  exit
+              }
+          ' /boot/grub/grub.cfg)
+          [[ $id == gnulinux-advanced-*\>gnulinux-* ]]
+          grub-reboot "$id"
+      }
+
+      stage=$(cat "$state/stage" 2>/dev/null || true)
+      case "$stage" in
+          '')
+              mkdir -p /mnt/kernel-nc
+              mount -o ro /dev/disk/by-label/cidata /mnt/kernel-nc
+              uname -r > "$state/original"
+              dpkg-deb -f /mnt/kernel-nc/kernel.deb Package > "$state/package"
+              pkg=$(cat "$state/package")
+              release=${pkg#linux-image-}
+              printf 'GRUB_DEFAULT=saved\nGRUB_TIMEOUT=1\n' > /etc/default/grub.d/99-kernel-nc-validation.cfg
+              dpkg -i /mnt/kernel-nc/kernel.deb
+              test -s "/boot/initrd.img-$release"
+              test -s "/boot/vmlinuz-$release"
+              update-grub
+              select_kernel "$release"
+              echo installed > "$state/stage"
+              echo KERNEL_NC_DEBIAN_INSTALL_OK
+              systemctl --no-block reboot
+              ;;
+          installed)
+              pkg=$(cat "$state/package")
+              test "$(uname -r)" = "${pkg#linux-image-}"
+              select_kernel "$(cat "$state/original")"
+              echo booted > "$state/stage"
+              echo KERNEL_NC_DEBIAN_BOOT_OK
+              systemctl --no-block reboot
+              ;;
+          booted)
+              original=$(cat "$state/original")
+              pkg=$(cat "$state/package")
+              test "$(uname -r)" = "$original"
+              echo KERNEL_NC_DEBIAN_RECOVERY_OK
+              dpkg -r "$pkg"
+              test ! -e "/boot/vmlinuz-${pkg#linux-image-}"
+              test -s "/boot/vmlinuz-$original"
+              echo KERNEL_NC_DEBIAN_REMOVE_OK
+              systemctl --no-block poweroff
+              ;;
+          *)
+              echo "Etapa desconocida: $stage" >&2
+              exit 1
+              ;;
+      esac
+runcmd:
+  - [systemctl, daemon-reload]
+  - [systemctl, enable, kernel-nc-lifecycle.service]
+  - [systemctl, --no-block, start, kernel-nc-lifecycle.service]
+YAML
+xorriso -as mkisofs -quiet -volid cidata -joliet -rock -output "$tmp/seed.iso" "$tmp/seed"
+TMPDIR="$tmp" timeout "${QEMU_TIMEOUT:-900}" qemu-system-x86_64 -machine q35,accel=tcg -cpu max -m 2048 -smp 2 \
+    -nodefaults -display none -serial stdio -monitor none -nic none \
+    -drive "if=pflash,format=raw,readonly=on,file=$firmware" \
+    -drive "file=$disk,if=virtio,format=qcow2,snapshot=on" -cdrom "$tmp/seed.iso" \
+    | tee "$package.debian-qemu.log"
+for marker in INSTALL BOOT RECOVERY REMOVE; do
+    grep -Fx "KERNEL_NC_DEBIAN_${marker}_OK" < <(tr -d '\r' < "$package.debian-qemu.log")
+done

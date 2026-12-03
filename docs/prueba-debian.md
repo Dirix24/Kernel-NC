@@ -1,0 +1,11 @@
+# Prueba de instalación y recuperación en Debian 13
+
+El trabajo `debian-recovery` usa el `.deb` que generó AMD64 Universal. Verifica los hashes de los artefactos y la suma SHA-512 de la [imagen oficial Debian GenericCloud AMD64 del 30 de noviembre de 2026](https://cloud.debian.org/images/cloud/trixie/20261130-2678/).
+
+Para reproducir la prueba con QEMU, OVMF, xorriso y dpkg instalados:
+
+```sh
+scripts/smoke-debian debian-13-genericcloud-amd64-20261130-2678.qcow2 LINUX_IMAGE.deb /usr/share/OVMF/OVMF_CODE_4M.fd
+```
+
+QEMU abre el disco con una capa temporal, sin conexión de red. Cloud-init carga el paquete desde un CD de datos. El invitado instala el paquete, verifica que se generaron el kernel y el initramfs, selecciona el nuevo kernel en GRUB y arranca con él. A continuación, selecciona el kernel anterior, vuelve a arrancar y retira el paquete. El registro serial conserva un marcador por etapa y queda junto al paquete.
