@@ -18,7 +18,15 @@ trap 'rm -rf "$tmp"' EXIT
 mkdir "$tmp/seed"
 cp "$package" "$tmp/seed/kernel.deb"
 printf 'instance-id: kernel-nc-validation\nlocal-hostname: kernel-nc-validation\n' > "$tmp/seed/meta-data"
-printf 'version: 2\nethernets: {}\n' > "$tmp/seed/network-config"
+cat > "$tmp/seed/network-config" <<'NETWORK'
+version: 2
+ethernets:
+  test:
+    match:
+      macaddress: "52:54:00:12:34:56"
+    dhcp4: true
+    dhcp6: false
+NETWORK
 cat > "$tmp/seed/user-data" <<'YAML'
 #cloud-config
 write_files:
@@ -107,7 +115,8 @@ runcmd:
 YAML
 xorriso -as mkisofs -quiet -volid cidata -joliet -rock -output "$tmp/seed.iso" "$tmp/seed"
 TMPDIR="$tmp" timeout "${QEMU_TIMEOUT:-900}" qemu-system-x86_64 -machine q35,accel=tcg -cpu max -m 2048 -smp 2 \
-    -nodefaults -display none -serial stdio -monitor none -nic none \
+    -nodefaults -display none -serial stdio -monitor none -netdev user,id=isolated,restrict=on \
+    -device virtio-net-pci,netdev=isolated,romfile=,mac=52:54:00:12:34:56 \
     -drive "if=pflash,format=raw,readonly=on,file=$firmware" \
     -drive "file=$disk,if=virtio,format=qcow2,snapshot=on" -cdrom "$tmp/seed.iso" \
     | tee "$package.debian-qemu.log"

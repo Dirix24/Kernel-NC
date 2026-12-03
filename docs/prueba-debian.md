@@ -8,4 +8,8 @@ Para reproducir la prueba con QEMU, OVMF, xorriso y dpkg instalados:
 scripts/smoke-debian debian-13-genericcloud-amd64-20261130-2678.qcow2 LINUX_IMAGE.deb /usr/share/OVMF/OVMF_CODE_4M.fd
 ```
 
-QEMU abre el disco con una capa temporal, sin conexión de red. Cloud-init carga el paquete desde un CD de datos. El invitado instala el paquete, verifica que se generaron el kernel y el initramfs, selecciona el nuevo kernel en GRUB y arranca con él. A continuación, selecciona el kernel anterior, vuelve a arrancar y retira el paquete. El registro serial conserva un marcador por etapa y queda junto al paquete.
+QEMU abre el disco con una capa temporal y una red virtual aislada. El DHCP interno permite que Debian complete el arranque sin esperar por una interfaz ausente. Cloud-init carga el paquete desde un CD de datos. El invitado instala el paquete, verifica que se generaron el kernel y el initramfs, selecciona el nuevo kernel en GRUB y arranca con él. A continuación, selecciona el kernel anterior, vuelve a arrancar y retira el paquete. El registro serial conserva un marcador por etapa y queda junto al paquete.
+
+En las pruebas sin interfaz de red, Debian consumió buena parte del límite de QEMU esperando a `systemd-networkd-wait-online`. La prueba usa ahora el DHCP interno de QEMU con `restrict=on`, que impide conexiones al anfitrión y al exterior.
+
+Durante la creación del initramfs, Debian detectó dependencias de firmware ausentes para Realtek `r8169` y la base de datos regulatoria Wi-Fi. Las ISO futuras deberán seleccionar los paquetes de firmware para el hardware objetivo y comprobar la carga de la base regulatoria firmada.
