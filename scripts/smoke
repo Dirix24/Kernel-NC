@@ -34,7 +34,7 @@ if (( $# == 3 )); then
         -drive "if=none,id=storage,format=raw,file=$tmp/disk.img"
         -device virtio-blk-pci,drive=storage
         -netdev user,id=network
-        -device virtio-net-pci,netdev=network
+        -device virtio-net-pci,netdev=network,romfile=
     )
 fi
 cat > "$tmp/root/init" <<'INIT'

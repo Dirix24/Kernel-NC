@@ -7,3 +7,5 @@ La sintaxis de ambos scripts se comprobó con `bash -n`. El entorno local carece
 ## Resultado de referencia
 
 La [ejecución inicial en main](https://github.com/Dirix24/Kernel-NC/actions/runs/47005070082) completó el empaquetado Debian, el arranque en QEMU y la subida de artefactos. La validación ampliada registra hitos separados para módulos, almacenamiento, red y arranque.
+
+La prueba ampliada se repitió localmente con QEMU 10.0.13 y el paquete de esa ejecución. Pasaron la verificación SHA-256, la comparación de la imagen, la carga de ambos módulos VirtIO, la escritura y lectura en ext4 y los tres pings a la puerta de enlace virtual. El invitado se apagó tras registrar los cuatro hitos.
