@@ -17,6 +17,9 @@ cat > "$tmp/root/init" <<'INIT'
 #!/bin/busybox sh
 set -e
 /bin/busybox mount -t devtmpfs devtmpfs /dev
+if [ -x /bin/memory-probe ]; then
+    /bin/memory-probe
+fi
 /bin/busybox mount -t proc proc /proc
 /bin/busybox mount -t sysfs sysfs /sys
 /bin/busybox grep -q '^processor' /proc/cpuinfo
@@ -25,6 +28,9 @@ set -e
 echo KERNEL_NC_BOOT_OK
 /bin/busybox poweroff -f
 INIT
+if [[ -n ${KERNEL_NC_MEMORY_PROBE:-} ]]; then
+    install -m 755 "$KERNEL_NC_MEMORY_PROBE" "$tmp/root/bin/memory-probe"
+fi
 chmod +x "$tmp/root/init"
 (cd "$tmp/root"; find . -print0 | cpio --null -o -H newc --quiet) > "$tmp/initramfs.cpio"
 timeout "${QEMU_TIMEOUT:-180}" qemu-system-x86_64 -machine accel=tcg -m 512 -smp 2 \

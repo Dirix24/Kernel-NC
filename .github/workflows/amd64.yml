@@ -9,12 +9,16 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
+    env:
+      KERNEL_NC_MEMORY_PROBE: build/memory-probe
     steps:
       - uses: actions/checkout@v4
       - run: |
           sudo apt-get update
           sudo apt-get install -y build-essential bc bison flex rsync kmod libssl-dev libelf-dev dwarves debhelper fakeroot cpio qemu-system-x86 busybox-static curl gnupg xz-utils
       - run: scripts/build deb
+      - run: |
+          cc -std=c17 -O2 -Wall -Wextra -Werror -static tests/memory.c -o "$KERNEL_NC_MEMORY_PROBE"
       - run: |
           image=(build/linux-*/bzImage)
           scripts/smoke "${image[0]}" "$(command -v busybox)"
