@@ -3,7 +3,7 @@
 En Debian o Ubuntu AMD64, instala las dependencias:
 
 ```sh
-sudo apt-get install build-essential bc bison flex rsync kmod libssl-dev libelf-dev dwarves debhelper fakeroot cpio qemu-system-x86 busybox-static curl gnupg xz-utils
+sudo apt-get install build-essential bc bison flex rsync kmod libssl-dev libelf-dev dwarves debhelper fakeroot cpio qemu-system-x86 busybox-static e2fsprogs curl gnupg xz-utils
 scripts/build verify
 scripts/build deb
 ```
@@ -21,7 +21,7 @@ En el directorio que el script indica al terminar, comprueba los hashes y ejecut
 scripts/smoke RUTA_DE_COMPILACION/bzImage "$(command -v busybox)"
 ```
 
-El initramfs inicia BusyBox, monta devtmpfs, procfs y sysfs, consulta CPU y memoria, verifica el sufijo del kernel y apaga la máquina virtual. El registro queda junto a la imagen. El resultado solo cubre este escenario. Quedan pendientes módulos, almacenamiento, red, comparación de rendimiento, hardware físico y ciclo de instalación y recuperación.
+El initramfs inicia BusyBox, monta devtmpfs, procfs y sysfs, consulta CPU y memoria, verifica el sufijo del kernel y apaga la máquina virtual. El registro queda junto a la imagen. Si añades el paquete `linux-image-*.deb` como tercer argumento, la prueba compara la imagen con la empaquetada y carga sus módulos VirtIO. También escribe y lee un archivo ext4 en un disco virtual y comprueba la conexión con la puerta de enlace de QEMU. El modo de dos argumentos conserva la prueba básica. Consulta los [criterios pendientes](pendientes.md) para el resto de la validación.
 
 ## Instalación y recuperación en una máquina de pruebas
 

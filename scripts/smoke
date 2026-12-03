@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-2.0-only
 set -euo pipefail
-[[ $# == 2 ]] || { echo 'Uso: scripts/smoke BZIMAGE BUSYBOX_ESTATICO' >&2; exit 2; }
+if (( $# < 2 || $# > 3 )); then
+    echo 'Uso: scripts/smoke BZIMAGE BUSYBOX_ESTATICO [PAQUETE_IMAGEN_DEB]' >&2
+    exit 2
+fi
 image=$(realpath "$1")
 busybox=$(realpath "$2")
 [[ -s $image && -x $busybox ]]
@@ -11,8 +14,29 @@ if readelf -l "$busybox" | grep 'INTERP' > /dev/null; then
 fi
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-mkdir -p "$tmp/root/"{bin,dev,proc,sys}
+mkdir -p "$tmp/root/"{bin,dev,proc,sys,mnt}
 cp "$busybox" "$tmp/root/bin/busybox"
+qemu_devices=()
+if (( $# == 3 )); then
+    package=$(realpath "$3")
+    [[ $(dpkg-deb -f "$package" Architecture) == amd64 ]]
+    dpkg-deb -x "$package" "$tmp/package"
+    releases=("$tmp/package/lib/modules/"*)
+    (( ${#releases[@]} == 1 ))
+    release=${releases[0]##*/}
+    cmp "$image" "$tmp/package/boot/vmlinuz-$release"
+    depmod -b "$tmp/package" "$release"
+    mkdir -p "$tmp/root/lib"
+    mv "$tmp/package/lib/modules" "$tmp/root/lib/modules"
+    truncate -s 64M "$tmp/disk.img"
+    mkfs.ext4 -q -F "$tmp/disk.img"
+    qemu_devices=(
+        -drive "if=none,id=storage,format=raw,file=$tmp/disk.img"
+        -device virtio-blk-pci,drive=storage
+        -netdev user,id=network
+        -device virtio-net-pci,netdev=network
+    )
+fi
 cat > "$tmp/root/init" <<'INIT'
 #!/bin/busybox sh
 set -e
@@ -22,13 +46,33 @@ set -e
 /bin/busybox grep -q '^processor' /proc/cpuinfo
 /bin/busybox grep -q '^MemTotal:' /proc/meminfo
 /bin/busybox uname -r | /bin/busybox grep -E '^6\.12\.[0-9]+-kernel-nc-alpha$'
+if [ -d /lib/modules ]; then
+    /bin/busybox modprobe virtio_blk
+    /bin/busybox modprobe virtio_net
+    /bin/busybox grep -q '^virtio_blk ' /proc/modules
+    /bin/busybox grep -q '^virtio_net ' /proc/modules
+    echo KERNEL_NC_MODULES_OK
+
+    /bin/busybox mount -t ext4 /dev/vda /mnt
+    echo kernel-nc > /mnt/probe
+    /bin/busybox umount /mnt
+    /bin/busybox mount -t ext4 -o ro /dev/vda /mnt
+    /bin/busybox grep -qx kernel-nc /mnt/probe
+    /bin/busybox umount /mnt
+    echo KERNEL_NC_STORAGE_OK
+
+    /bin/busybox ip addr add 10.0.2.15/24 dev eth0
+    /bin/busybox ip link set eth0 up
+    /bin/busybox ping -c 3 -W 5 10.0.2.2
+    echo KERNEL_NC_NETWORK_OK
+fi
 echo KERNEL_NC_BOOT_OK
 /bin/busybox poweroff -f
 INIT
 chmod +x "$tmp/root/init"
 (cd "$tmp/root"; find . -print0 | cpio --null -o -H newc --quiet) > "$tmp/initramfs.cpio"
-timeout "${QEMU_TIMEOUT:-180}" qemu-system-x86_64 -machine accel=tcg -m 512 -smp 2 \
+timeout "${QEMU_TIMEOUT:-180}" qemu-system-x86_64 -machine accel=tcg -m 1536 -smp 2 \
     -nodefaults -display none -serial stdio -monitor none -no-reboot \
-    -kernel "$image" -initrd "$tmp/initramfs.cpio" \
+    -kernel "$image" -initrd "$tmp/initramfs.cpio" "${qemu_devices[@]}" \
     -append 'console=ttyS0 rdinit=/init panic=1' | tee "$image.qemu.log"
 grep -Fx KERNEL_NC_BOOT_OK < <(tr -d '\r' < "$image.qemu.log")
