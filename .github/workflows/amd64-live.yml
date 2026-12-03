@@ -1,0 +1,32 @@
+name: AMD64 UEFI live
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/amd64-live.yml'
+      - 'architectures/amd64/**'
+      - 'profiles/universal.config'
+      - 'scripts/build'
+      - 'scripts/smoke-iso'
+      - 'upstream/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  boot:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential bc bison flex rsync kmod libssl-dev libelf-dev dwarves cpio qemu-system-x86 busybox-static curl gnupg xz-utils grub-common grub-efi-amd64-bin ovmf squashfs-tools xorriso mtools
+      - run: scripts/build image
+      - run: |
+          image=(build/linux-*/bzImage)
+          scripts/smoke-iso "${image[0]}" "$(command -v busybox)" /usr/share/OVMF/OVMF_CODE_4M.fd
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: amd64-live-validation
+          path: build/linux-*/*.log
+          if-no-files-found: warn
