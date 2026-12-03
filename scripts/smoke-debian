@@ -79,7 +79,6 @@ write_files:
               dpkg -i /mnt/kernel-nc/kernel.deb
               test -s "/boot/initrd.img-$release"
               test -s "/boot/vmlinuz-$release"
-              update-grub
               select_kernel "$release"
               echo installed > "$state/stage"
               echo KERNEL_NC_DEBIAN_INSTALL_OK
