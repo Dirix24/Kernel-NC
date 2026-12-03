@@ -13,3 +13,5 @@ QEMU abre el disco con una capa temporal y una red virtual aislada. El DHCP inte
 En las pruebas sin interfaz de red, Debian consumió buena parte del límite de QEMU esperando a `systemd-networkd-wait-online`. La prueba usa ahora el DHCP interno de QEMU con `restrict=on`, que impide conexiones al anfitrión y al exterior.
 
 Durante la creación del initramfs, Debian detectó dependencias de firmware ausentes para Realtek `r8169` y la base de datos regulatoria Wi-Fi. Las ISO futuras deberán seleccionar los paquetes de firmware para el hardware objetivo y comprobar la carga de la base regulatoria firmada.
+
+La [primera ejecución de CI](https://github.com/Dirix24/Kernel-NC/actions/runs/47010046412) confirmó instalación, arranque y recuperación. El proceso agotó su tiempo durante la regeneración de GRUB al retirar el paquete. El servicio pasa el registro por el journal y la consola de systemd para evitar abrir `ttyS0` directamente. La retirada tiene un límite propio para que un fallo quede visible en el registro. Queda por confirmar que también pasa este último paso.

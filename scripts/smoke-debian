@@ -37,6 +37,8 @@ write_files:
       After=local-fs.target
       [Service]
       Type=oneshot
+      StandardOutput=journal+console
+      StandardError=inherit
       ExecStart=/usr/local/sbin/kernel-nc-lifecycle
       TimeoutStartSec=480
       [Install]
@@ -46,8 +48,7 @@ write_files:
     content: |
       #!/bin/bash
       set -Eeuo pipefail
-      exec > /dev/ttyS0 2>&1
-      trap 'echo KERNEL_NC_DEBIAN_FAILED; systemctl --no-block poweroff' ERR
+      trap 'echo KERNEL_NC_DEBIAN_FAILED || true; systemctl --no-block poweroff' ERR
 
       state=/var/lib/kernel-nc-validation
       mkdir -p "$state"
@@ -97,7 +98,7 @@ write_files:
               pkg=$(cat "$state/package")
               test "$(uname -r)" = "$original"
               echo KERNEL_NC_DEBIAN_RECOVERY_OK
-              dpkg -r "$pkg"
+              DEBIAN_FRONTEND=noninteractive timeout 180 dpkg -r "$pkg"
               test ! -e "/boot/vmlinuz-${pkg#linux-image-}"
               test -s "/boot/vmlinuz-$original"
               echo KERNEL_NC_DEBIAN_REMOVE_OK
@@ -121,5 +122,5 @@ TMPDIR="$tmp" timeout "${QEMU_TIMEOUT:-900}" qemu-system-x86_64 -machine q35,acc
     -drive "file=$disk,if=virtio,format=qcow2,snapshot=on" -cdrom "$tmp/seed.iso" \
     | tee "$package.debian-qemu.log"
 for marker in INSTALL BOOT RECOVERY REMOVE; do
-    grep -Fx "KERNEL_NC_DEBIAN_${marker}_OK" < <(tr -d '\r' < "$package.debian-qemu.log")
+    grep -E "(^|[[:space:]])KERNEL_NC_DEBIAN_${marker}_OK$" < <(tr -d '\r' < "$package.debian-qemu.log")
 done
