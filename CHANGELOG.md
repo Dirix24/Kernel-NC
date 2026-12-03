@@ -5,6 +5,7 @@
 - Ensayo AMD64 de dos horas, matriz QEMU y diagnóstico de bloqueos por carga.
 - Controlador NVMe como módulo y ciclo de suspensión y reanudación ACPI S3 en Q35.
 - Inventario de solo lectura y matriz de validación de hardware físico.
+- Fecha reproducible del changelog del paquete Debian, comprobada durante el empaquetado.
 
 ## 0.1.0 Alpha — en preparación
 

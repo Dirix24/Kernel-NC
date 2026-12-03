@@ -3,7 +3,7 @@
 En Debian o Ubuntu AMD64, instala las dependencias:
 
 ```sh
-sudo apt-get install build-essential bc bison flex rsync kmod libssl-dev libelf-dev dwarves debhelper fakeroot cpio qemu-system-x86 busybox-static e2fsprogs curl gnupg xz-utils
+sudo apt-get install build-essential patch bc bison flex rsync kmod libssl-dev libelf-dev dwarves debhelper fakeroot cpio qemu-system-x86 busybox-static e2fsprogs curl gnupg xz-utils
 scripts/build verify
 scripts/build deb
 ```
