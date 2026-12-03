@@ -19,6 +19,10 @@ set -e
 /bin/busybox mount -t devtmpfs devtmpfs /dev
 /bin/busybox mount -t proc proc /proc
 /bin/busybox mount -t sysfs sysfs /sys
+if [ -r /proc/sys/kernel/unprivileged_bpf_disabled ]; then
+    /bin/busybox grep -Eq '^[12]$' /proc/sys/kernel/unprivileged_bpf_disabled
+    echo KERNEL_NC_BPF_POLICY_OK
+fi
 /bin/busybox grep -q '^processor' /proc/cpuinfo
 /bin/busybox grep -q '^MemTotal:' /proc/meminfo
 /bin/busybox uname -r | /bin/busybox grep -E '^6\.12\.[0-9]+-kernel-nc-alpha$'
