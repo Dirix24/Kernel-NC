@@ -2,7 +2,6 @@
 # SPDX-License-Identifier: GPL-2.0-only
 set -eu
 
-duration=$1
 export LC_ALL=C
 
 seconds() {
@@ -11,11 +10,11 @@ seconds() {
 }
 
 disk_round() {
-    /bin/busybox mount -t ext4 /dev/vda /mnt
+    /bin/busybox mount -t ext4 "$disk_device" /mnt
     /bin/busybox cp /payload /mnt/soak.bin
     /bin/busybox sync
     /bin/busybox umount /mnt
-    /bin/busybox mount -t ext4 -o ro /dev/vda /mnt
+    /bin/busybox mount -t ext4 -o ro "$disk_device" /mnt
     /bin/busybox cmp /payload /mnt/soak.bin
     /bin/busybox umount /mnt
 }
@@ -32,20 +31,41 @@ network_round() {
     /bin/busybox ping -q -c 2 -W 5 10.0.2.2
 }
 
+# Run each full iteration as a subprocess so the timeout covers all its commands.
+if [ "$1" = round ]; then
+    shift
+    "${1}_round"
+    exit
+fi
+duration=$1
+
 worker() {
     name=$1
     rounds=0
+    last=$start
     while :; do
-        "${name}_round" > "/soak-$name.last"
-        rounds=$((rounds + 1))
-        [ "$(seconds)" -lt "$deadline" ] || break
+        if /bin/busybox timeout -k 5 90 /bin/busybox sh /bin/soak round "$name" > "/soak-$name.last" 2>&1; then
+            rounds=$((rounds + 1))
+        else
+            status=$?
+            /bin/busybox cat "/soak-$name.last"
+            printf 'KERNEL_NC_SOAK_FAILED workload=%s round=%s status=%s\n' "$name" "$((rounds + 1))" "$status"
+            return "$status"
+        fi
+        now=$(seconds)
+        if [ "$((now - last))" -ge 60 ]; then
+            printf 'KERNEL_NC_SOAK_PROGRESS workload=%s rounds=%s elapsed_seconds=%s\n' \
+                "$name" "$rounds" "$((now - start))"
+            last=$now
+        fi
+        [ "$now" -lt "$deadline" ] || break
     done
     /bin/busybox cat "/soak-$name.last"
     printf 'KERNEL_NC_SOAK_WORKER workload=%s rounds=%s elapsed_seconds=%s\n' \
-        "$name" "$rounds" "$(( $(seconds) - start ))"
+        "$name" "$rounds" "$((now - start))"
 }
 
-# Dedicate a bounded payload to the ext4 and CPU tests. Include nonzero bytes.
+# Use an initialized payload for the ext4 and CPU tests.
 {
     /bin/busybox cat /bin/busybox
     /bin/busybox dd if=/dev/zero bs=1M count=16 2>/dev/null
@@ -53,14 +73,25 @@ worker() {
 /bin/busybox sha256sum /payload > /payload.sha256
 /bin/busybox cat /payload.sha256
 start=$(seconds)
-deadline=$((start + duration))
+deadline=$((start + duration + 1))
 printf 'KERNEL_NC_SOAK_BEGIN seconds=%s workers=4 memory_probe_mib=64\n' "$duration"
 pids=
 for name in cpu memory disk network; do
     worker "$name" &
     pids="$pids $!"
 done
-for pid in $pids; do
-    wait "$pid"
+# Reap completed workers without waiting sequentially for the full duration
+# before noticing that a different worker failed.
+while [ -n "$pids" ]; do
+    running=
+    for pid in $pids; do
+        if kill -0 "$pid" 2>/dev/null; then
+            running="$running $pid"
+        else
+            wait "$pid"
+        fi
+    done
+    pids=$running
+    [ -z "$pids" ] || /bin/busybox sleep 1
 done
 printf 'KERNEL_NC_SOAK_OK\n'

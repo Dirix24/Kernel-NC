@@ -5,6 +5,11 @@ on:
   pull_request:
     types: [opened, synchronize, reopened]
   workflow_dispatch:
+    inputs:
+      endurance:
+        description: Ejecutar la prueba AMD64 de dos horas
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -101,4 +106,64 @@ jobs:
         with:
           name: amd64-live-validation
           path: artifacts/linux-*/*.iso-qemu.log
+          if-no-files-found: warn
+  vm-matrix:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - profile: compact
+            suspend: 0
+          - profile: modern
+            suspend: 1
+          - profile: multicore
+            suspend: 0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: kernel-nc-amd64-universal
+          path: artifacts
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential qemu-system-x86 busybox-static cpio kmod e2fsprogs
+      - run: scripts/check-amd64
+        env:
+          KERNEL_NC_VM_PROFILE: ${{ matrix.profile }}
+          KERNEL_NC_SUSPEND: ${{ matrix.suspend }}
+          KERNEL_NC_SOAK_SECONDS: 60
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: vm-${{ matrix.profile }}
+          path: artifacts/linux-*/*qemu.log*
+          if-no-files-found: warn
+  endurance:
+    needs: build
+    if: >-
+      (github.event_name == 'pull_request' && github.head_ref == 'validation/amd64-endurance') ||
+      (github.event_name == 'workflow_dispatch' && inputs.endurance)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: kernel-nc-amd64-universal
+          path: artifacts
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential qemu-system-x86 busybox-static cpio kmod e2fsprogs
+      - run: scripts/check-amd64
+        env:
+          KERNEL_NC_VM_PROFILE: multicore
+          KERNEL_NC_SOAK_SECONDS: 7200
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: amd64-endurance-2h
+          path: artifacts/linux-*/*qemu.log*
           if-no-files-found: warn
