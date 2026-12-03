@@ -5,3 +5,7 @@
 El flujo **AMD64 UEFI live** instala las dependencias, compila el perfil Universal, realiza la prueba y guarda el registro de consola. Consulta sus pasos para reproducirla localmente. El firmware OVMF escogido ejecuta UEFI sin Secure Boot.
 
 Este medio comprueba los mecanismos que necesita una futura ISO live. La integración con un espacio de usuario completo, arranque BIOS, arranque USB en equipos físicos y Secure Boot requiere validación posterior.
+
+## Resultado de referencia
+
+[GitHub Actions 47007372911](https://github.com/Dirix24/Kernel-NC/actions/runs/47007372911) compiló Linux 6.12.120 con el perfil ampliado y concluyó la prueba en QEMU. El registro confirmó `KERNEL_NC_UEFI_OK`, `KERNEL_NC_LIVE_MEDIA_OK` y `KERNEL_NC_OVERLAY_OK`.
