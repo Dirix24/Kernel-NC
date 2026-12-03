@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-2.0-only
+set -euo pipefail
+export LC_ALL=C TZ=UTC
+cd "$(dirname "$0")/.."
+root=$PWD
+mode=${1:-deb}
+case "$mode" in verify|image|deb) ;; *) echo 'Uso: scripts/build [verify|image|deb]' >&2; exit 2 ;; esac
+version=$(<upstream/version)
+[[ $version =~ ^6\.12\.[0-9]+$ ]]
+fingerprint=647F28654894E3BD457199BE38DBBDC86092693E
+archive=linux-$version
+url=https://cdn.kernel.org/pub/linux/kernel/v6.x
+mkdir -p build
+work=$(mktemp -d "$PWD/build/linux-$version.XXXXXXXX")
+exec > >(tee "$work/build.log") 2>&1
+echo "Directorio de trabajo: $work"
+export GNUPGHOME="$work/gnupg"
+install -d -m 700 "$GNUPGHOME"
+if [[ -n ${KERNEL_SIGNING_KEY:-} ]]; then
+    gpg --batch --import "$KERNEL_SIGNING_KEY"
+else
+    gpg --batch --auto-key-locate clear,wkd --locate-keys gregkh@kernel.org
+fi
+curl --fail --silent --show-error --location "$url/$archive.tar.xz" -o "$work/$archive.tar.xz"
+curl --fail --silent --show-error --location "$url/$archive.tar.sign" -o "$work/$archive.tar.sign"
+xz -dc "$work/$archive.tar.xz" | gpg --batch --status-fd 1 --verify "$work/$archive.tar.sign" - > "$work/signature.status"
+awk -v key="$fingerprint" '$2 == "VALIDSIG" && $NF == key { valid=1 } END { exit !valid }' "$work/signature.status"
+(cd "$work"; sha256sum "$archive.tar.xz" > upstream.sha256)
+(cd "$work"; sha256sum --strict -c "$root/upstream/SHA256SUMS")
+[[ $mode != verify ]] || exit 0
+tar -xJf "$work/$archive.tar.xz" -C "$work"
+
+export ARCH=x86_64 LOCALVERSION=-kernel-nc-alpha
+export SOURCE_DATE_EPOCH=1795996800
+export KBUILD_BUILD_TIMESTAMP="$(date -u -d "@$SOURCE_DATE_EPOCH")"
+export KBUILD_BUILD_USER=kernel-nc KBUILD_BUILD_HOST=build KBUILD_BUILD_VERSION=1
+export KDEB_PKGVERSION="$version-0.1.0~alpha1"
+source_dir="$work/$archive"
+kmake=(make -C "$source_dir")
+"${kmake[@]}" x86_64_defconfig
+"$source_dir/scripts/kconfig/merge_config.sh" -m -O "$source_dir" \
+    "$source_dir/.config" architectures/amd64/base.config profiles/universal.config
+"$source_dir/scripts/config" --file "$source_dir/.config" --disable LOCALVERSION_AUTO --set-str LOCALVERSION ""
+"${kmake[@]}" olddefconfig
+for fragment in architectures/amd64/base.config profiles/universal.config; do
+    while IFS= read -r setting; do
+        [[ $setting == CONFIG_* ]] || continue
+        grep -Fx "$setting" "$source_dir/.config"
+    done < "$fragment"
+done
+jobs=${JOBS:-$(nproc)}
+target=bindeb-pkg
+[[ $mode != image ]] || target=all
+"${kmake[@]}" -j "$jobs" "$target"
+cp "$source_dir/arch/x86/boot/bzImage" "$source_dir/.config" "$work/"
+(
+    cd "$work"
+    files=(bzImage .config)
+    if [[ $mode == deb ]]; then
+        shopt -s nullglob
+        packages=(linux-image-*.deb)
+        (( ${#packages[@]} > 0 ))
+        files+=(*.deb)
+    fi
+    sha256sum "${files[@]}" > SHA256SUMS
+)
+echo "Compilación completada: $work"
