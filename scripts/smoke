@@ -83,12 +83,29 @@ fi
 /bin/busybox grep -q '^processor' /proc/cpuinfo
 /bin/busybox grep -q '^MemTotal:' /proc/meminfo
 /bin/busybox uname -r | /bin/busybox grep -E '^6\.12\.[0-9]+-kernel-nc-alpha$'
-if [ -d /lib/modules ]; then
-    . /disk.conf
+load_devices() {
     /bin/busybox modprobe "$disk_module"
     /bin/busybox modprobe virtio_net
     /bin/busybox grep -q "^$disk_module " /proc/modules
     /bin/busybox grep -q '^virtio_net ' /proc/modules
+
+    # NVMe discovers namespaces asynchronously and can return from modprobe
+    # before devtmpfs creates the block device.
+    tries=0
+    while [ "$tries" -lt 30 ]; do
+        if [ -b "$disk_device" ] && [ -d /sys/class/net/eth0 ]; then
+            return
+        fi
+        tries=$((tries + 1))
+        /bin/busybox sleep 1
+    done
+    printf 'KERNEL_NC_DEVICE_TIMEOUT module=%s disk=%s interface=eth0\n' "$disk_module" "$disk_device" >&2
+    /bin/busybox dmesg | /bin/busybox tail -n 40 >&2
+    return 1
+}
+if [ -d /lib/modules ]; then
+    . /disk.conf
+    load_devices
     echo KERNEL_NC_MODULES_OK
 
     /bin/busybox mount -t ext4 "$disk_device" /mnt
@@ -112,10 +129,7 @@ if [ -f /soak-seconds ]; then
     /bin/busybox ip link set eth0 down
     /bin/busybox modprobe -r virtio_net
     /bin/busybox modprobe -r "$disk_module"
-    /bin/busybox modprobe "$disk_module"
-    /bin/busybox modprobe virtio_net
-    /bin/busybox grep -q "^$disk_module " /proc/modules
-    /bin/busybox grep -q '^virtio_net ' /proc/modules
+    load_devices
     /bin/busybox mount -t ext4 -o ro "$disk_device" /mnt
     /bin/busybox cmp /payload /mnt/soak.bin
     /bin/busybox umount /mnt
