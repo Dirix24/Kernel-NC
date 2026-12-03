@@ -1,0 +1,66 @@
+#!/bin/busybox sh
+# SPDX-License-Identifier: GPL-2.0-only
+set -eu
+
+duration=$1
+export LC_ALL=C
+
+seconds() {
+    read -r uptime _ < /proc/uptime
+    echo "${uptime%%.*}"
+}
+
+disk_round() {
+    /bin/busybox mount -t ext4 /dev/vda /mnt
+    /bin/busybox cp /payload /mnt/soak.bin
+    /bin/busybox sync
+    /bin/busybox umount /mnt
+    /bin/busybox mount -t ext4 -o ro /dev/vda /mnt
+    /bin/busybox cmp /payload /mnt/soak.bin
+    /bin/busybox umount /mnt
+}
+
+cpu_round() {
+    /bin/busybox sha256sum -c /payload.sha256 >/dev/null
+}
+
+memory_round() {
+    /bin/memory-probe >/dev/null
+}
+
+network_round() {
+    /bin/busybox ping -q -c 2 -W 5 10.0.2.2
+}
+
+worker() {
+    name=$1
+    rounds=0
+    while :; do
+        "${name}_round" > "/soak-$name.last"
+        rounds=$((rounds + 1))
+        [ "$(seconds)" -lt "$deadline" ] || break
+    done
+    /bin/busybox cat "/soak-$name.last"
+    printf 'KERNEL_NC_SOAK_WORKER workload=%s rounds=%s elapsed_seconds=%s\n' \
+        "$name" "$rounds" "$(( $(seconds) - start ))"
+}
+
+# Dedicate a bounded payload to the ext4 and CPU tests. Include nonzero bytes.
+{
+    /bin/busybox cat /bin/busybox
+    /bin/busybox dd if=/dev/zero bs=1M count=16 2>/dev/null
+} > /payload
+/bin/busybox sha256sum /payload > /payload.sha256
+/bin/busybox cat /payload.sha256
+start=$(seconds)
+deadline=$((start + duration))
+printf 'KERNEL_NC_SOAK_BEGIN seconds=%s workers=4 memory_probe_mib=64\n' "$duration"
+pids=
+for name in cpu memory disk network; do
+    worker "$name" &
+    pids="$pids $!"
+done
+for pid in $pids; do
+    wait "$pid"
+done
+printf 'KERNEL_NC_SOAK_OK\n'

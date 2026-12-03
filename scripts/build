@@ -38,17 +38,28 @@ export KBUILD_BUILD_USER=kernel-nc KBUILD_BUILD_HOST=build KBUILD_BUILD_VERSION=
 export KDEB_PKGVERSION="$version-0.1.0~alpha1"
 source_dir="$work/$archive"
 kmake=(make -C "$source_dir")
+fragments=(
+    architectures/amd64/base.config
+    architectures/amd64/hardening.config
+    profiles/universal.config
+)
 "${kmake[@]}" x86_64_defconfig
 "$source_dir/scripts/kconfig/merge_config.sh" -m -O "$source_dir" \
-    "$source_dir/.config" architectures/amd64/base.config profiles/universal.config
+    "$source_dir/.config" "${fragments[@]}"
 "$source_dir/scripts/config" --file "$source_dir/.config" --disable LOCALVERSION_AUTO --set-str LOCALVERSION ""
 "${kmake[@]}" olddefconfig
-for fragment in architectures/amd64/base.config profiles/universal.config; do
+for fragment in "${fragments[@]}"; do
+    printf '[%s]\n' "$fragment"
     while IFS= read -r setting; do
         [[ $setting == CONFIG_* ]] || continue
-        grep -Fx "$setting" "$source_dir/.config"
+        if ! grep -Fxq "$setting" "$source_dir/.config"; then
+            printf '%s: Kconfig no conservó %s\n' "$fragment" "$setting" >&2
+            exit 1
+        fi
+        printf '%s\n' "$setting"
     done < "$fragment"
-done
+done > "$work/kconfig.log"
+cat "$work/kconfig.log"
 jobs=${JOBS:-$(nproc)}
 target=bindeb-pkg
 [[ $mode != image ]] || target=all
