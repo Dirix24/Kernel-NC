@@ -35,14 +35,17 @@ export ARCH=x86_64 LOCALVERSION=-kernel-nc-alpha
 export SOURCE_DATE_EPOCH=1795996800
 export KBUILD_BUILD_TIMESTAMP="$(date -u -d "@$SOURCE_DATE_EPOCH")"
 export KBUILD_BUILD_USER=kernel-nc KBUILD_BUILD_HOST=build KBUILD_BUILD_VERSION=1
-export KDEB_PKGVERSION="$version-0.1.0~alpha3"
+export KDEB_PKGVERSION="$version-0.1.0~alpha3.1"
 source_dir="$work/$archive"
 if [[ $mode == deb ]]; then
     patch_file=patches/debian-changelog-source-date-epoch.patch
     sha256sum "$patch_file" > "$work/packaging-patch.log"
     patch --directory="$source_dir" --strip=1 --forward --batch --fuzz=0 < "$patch_file"
 fi
-kmake=(make -C "$source_dir")
+# Objtool is packaged with DWARF in linux-headers. Normalize the private
+# staging path in host-tool debug information, including its libsubcmd.
+kmake=(make -C "$source_dir"
+       "HOSTCFLAGS=${HOSTCFLAGS:+$HOSTCFLAGS }-fdebug-prefix-map=$source_dir=.")
 fragments=(
     architectures/amd64/base.config
     architectures/amd64/hardening.config

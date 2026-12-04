@@ -204,6 +204,54 @@ jobs:
           name: amd64-endurance-2h
           path: artifacts/linux-*/*qemu.log*
           if-no-files-found: warn
+  reproducible-host-tools:
+    needs: build
+    if: github.event_name == 'pull_request' && github.head_ref == 'build/amd64-reproducible-host-tools'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: kernel-nc-amd64-universal
+          path: reference
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential patch bc bison flex rsync kmod libssl-dev libelf-dev dwarves debhelper fakeroot cpio curl gnupg xz-utils
+      - run: scripts/build deb
+      - run: |
+          {
+            git rev-parse HEAD
+            printf 'Runner: %s %s\n' "$ImageOS" "$ImageVersion"
+            gcc --version | sed -n '1p'
+            dpkg --version | sed -n '1p'
+          } > host-tools-reproducibility.log
+          set -o pipefail
+          {
+            shopt -s nullglob
+            original=(reference/linux-*/SHA256SUMS)
+            copy=(build/linux-*/SHA256SUMS)
+            test "${#original[@]}" -eq 1
+            test "${#copy[@]}" -eq 1
+            first=$(dirname "${original[0]}")
+            second=$(dirname "${copy[0]}")
+            (cd "$first" && sha256sum --strict -c SHA256SUMS)
+            (cd "$second" && sha256sum --strict -c SHA256SUMS)
+            diff -u "$first/SHA256SUMS" "$second/SHA256SUMS"
+            while read -r hash file; do
+              cmp "$first/$file" "$second/$file"
+              printf 'Idéntico: %s\n' "$file"
+            done < "$first/SHA256SUMS"
+          } 2>&1 | tee -a host-tools-reproducibility.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: amd64-host-tools-reproducibility
+          path: |
+            host-tools-reproducibility.log
+            build/linux-*/SHA256SUMS
+            build/linux-*/build.log
+          if-no-files-found: warn
   upstream-benchmark:
     needs: build
     if: github.event_name == 'pull_request' && github.head_ref == 'bench/amd64-upstream'
