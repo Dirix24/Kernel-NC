@@ -37,6 +37,11 @@ export KBUILD_BUILD_TIMESTAMP="$(date -u -d "@$SOURCE_DATE_EPOCH")"
 export KBUILD_BUILD_USER=kernel-nc KBUILD_BUILD_HOST=build KBUILD_BUILD_VERSION=1
 export KDEB_PKGVERSION="$version-0.1.0~alpha2"
 source_dir="$work/$archive"
+if [[ $mode == deb ]]; then
+    patch_file=patches/debian-changelog-source-date-epoch.patch
+    sha256sum "$patch_file" > "$work/packaging-patch.log"
+    patch --directory="$source_dir" --strip=1 --forward --batch --fuzz=0 < "$patch_file"
+fi
 kmake=(make -C "$source_dir")
 fragments=(
     architectures/amd64/base.config
@@ -64,6 +69,14 @@ jobs=${JOBS:-$(nproc)}
 target=bindeb-pkg
 [[ $mode != image ]] || target=all
 "${kmake[@]}" -j "$jobs" "$target"
+if [[ $mode == deb ]]; then
+    changelog_timestamp=$(dpkg-parsechangelog --file="$source_dir/debian/changelog" -S Timestamp)
+    if [[ $changelog_timestamp != "$SOURCE_DATE_EPOCH" ]]; then
+        printf 'Fecha de changelog inesperada: %s\n' "$changelog_timestamp" >&2
+        exit 1
+    fi
+    printf 'SOURCE_DATE_EPOCH=%s\n' "$changelog_timestamp"
+fi
 cp "$source_dir/arch/x86/boot/bzImage" "$source_dir/.config" "$work/"
 (
     cd "$work"

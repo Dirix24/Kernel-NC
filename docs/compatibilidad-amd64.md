@@ -25,3 +25,7 @@ Para cada equipo, registrar modelo, revisión UEFI, CPU, dispositivos PCI/USB, v
 El ensayo ejecuta cuatro cargas simultáneas durante 60 a 14 400 segundos. Cada iteración tiene hasta 90 segundos y cada carga emite progreso por consola. El supervisor del anfitrión corta QEMU ante avisos del kernel, bloqueos RCU o errores de E/S. También limita a 180 segundos el arranque hasta el comienzo de la carga y los intervalos sin avance de cada carga activa. Tras la carga se vuelven a cargar los módulos de disco y red, se verifica el contenido persistido, se recupera conectividad y se comprueba ext4 con `e2fsck -fn` en la imagen de prueba desmontada.
 
 El trabajo `endurance` usa el mismo paquete de CI durante 7200 segundos en el perfil `multicore`. Después de la integración, el flujo también permite solicitarlo mediante la opción manual `endurance`. Las evidencias son el registro de consola y sus contadores por carga. Los ensayos de varias horas en hardware físico siguen pendientes.
+
+## Reproducibilidad del paquete
+
+Dos compilaciones de Alpha 2 produjeron el mismo `bzImage` y la misma configuración efectiva. El comparador de archivos del paquete encontró una única diferencia de contenido en `changelog.Debian.gz`, que también cambió el manifiesto `md5sums`. El generador de Linux 6.12.120 estampaba la hora de pared al producir el changelog. El parche de empaquetado usa `SOURCE_DATE_EPOCH` y la compilación comprueba el valor con `dpkg-parsechangelog`. La firma y el SHA-256 del código upstream se comprueban antes de aplicar el parche.
