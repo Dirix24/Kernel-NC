@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-2.0-only
+set -euo pipefail
+
+if (( $# != 1 )); then
+    echo 'Uso: scripts/check-driver-package PAQUETE_IMAGEN_DEB' >&2
+    exit 2
+fi
+package=$(realpath "$1")
+[[ $(dpkg-deb -f "$package" Architecture) == amd64 ]]
+root=$(mktemp -d)
+trap 'rm -rf "$root"' EXIT
+dpkg-deb -x "$package" "$root"
+shopt -s nullglob
+trees=("$root"/lib/modules/*)
+(( ${#trees[@]} == 1 ))
+release=${trees[0]##*/}
+if [[ $(dpkg-deb -f "$package" Package) != "linux-image-$release" ]]; then
+    echo 'El paquete y su árbol de módulos tienen identidades distintas' >&2
+    exit 1
+fi
+depmod -b "$root" -e -F "$root/boot/System.map-$release" "$release" 2> "$root/depmod.log"
+if [[ -s $root/depmod.log ]]; then
+    cat "$root/depmod.log" >&2
+    exit 1
+fi
+
+builtin=(i915 snd_hda_intel e1000e r8169 ahci xhci_pci usb_storage)
+modules=(amdgpu nouveau iwlwifi iwldvm iwlmvm rtw88_8822ce rtw89_8852be mt7921e ath9k
+         btusb snd_usb_audio igc nvme uas virtio_blk virtio_net)
+for driver in "${builtin[@]}"; do
+    [[ $(modinfo -b "$root" -k "$release" -F filename "$driver") == '(builtin)' ]]
+    printf 'builtin\t%s\n' "$driver"
+done
+for driver in "${modules[@]}"; do
+    path=$(modinfo -b "$root" -k "$release" -F filename "$driver")
+    [[ $path == "$root/"* && -s $path ]]
+    dependencies=$(modprobe -C /dev/null -d "$root" -S "$release" --show-depends "$driver")
+    awk -v expected="insmod $path" '
+        { sub(/[[:space:]]+$/, "") }
+        $0 == expected { found=1 }
+        END { exit !found }
+    ' <<< "$dependencies"
+    printf 'module\t%s\n%s\n' "$driver" "$dependencies"
+done
