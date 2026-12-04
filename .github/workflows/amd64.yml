@@ -1,7 +1,9 @@
 name: AMD64 Universal
 on:
   push:
+    branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened]
   workflow_dispatch:
 permissions:
   contents: read
@@ -9,15 +11,28 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
+    env:
+      KERNEL_NC_MEMORY_PROBE: build/memory-probe
     steps:
       - uses: actions/checkout@v4
       - run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential bc bison flex rsync kmod libssl-dev libelf-dev dwarves debhelper fakeroot cpio qemu-system-x86 busybox-static curl gnupg xz-utils
+          sudo apt-get install -y build-essential bc bison flex rsync kmod libssl-dev libelf-dev dwarves debhelper fakeroot cpio qemu-system-x86 busybox-static e2fsprogs curl gnupg xz-utils
       - run: scripts/build deb
       - run: |
+          cc -std=c17 -O2 -Wall -Wextra -Werror -static tests/memory.c -o "$KERNEL_NC_MEMORY_PROBE"
+      - run: |
           image=(build/linux-*/bzImage)
-          scripts/smoke "${image[0]}" "$(command -v busybox)"
+          shopt -s nullglob
+          packages=("$(dirname "${image[0]}")"/linux-image-*-kernel-nc-alpha_*.deb)
+          test "${#packages[@]}" -eq 1
+          (cd "$(dirname "${image[0]}")" && sha256sum --strict -c SHA256SUMS)
+          scripts/smoke "${image[0]}" "$(command -v busybox)" "${packages[0]}"
+          tr -d '\r' < "${image[0]}.qemu.log" > build/smoke.log
+          for marker in BOOT MEMORY BPF_POLICY MODULES STORAGE NETWORK; do
+            grep -Fx "KERNEL_NC_${marker}_OK" build/smoke.log
+          done
+          KERNEL_NC_SOAK_SECONDS=180 scripts/smoke "${image[0]}" "$(command -v busybox)" "${packages[0]}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -31,4 +46,59 @@ jobs:
             build/linux-*/signature.status
             build/linux-*/*.log
           include-hidden-files: true
+          if-no-files-found: warn
+  debian-recovery:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: kernel-nc-amd64-universal
+          path: artifacts
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y qemu-system-x86 ovmf xorriso
+      - run: |
+          image=debian-13-genericcloud-amd64-20261130-2678.qcow2
+          curl --fail --silent --show-error --location --retry 3 \
+            "https://cloud.debian.org/images/cloud/trixie/20261130-2678/$image" -o "$image"
+          printf '%s  %s\n' f5bb8e84eb2b99de53f38b2cfaad68364bdcebace3007235c367678f03b628d18b09fc20ee214c25c85a6f3e6eb4cdb68fce9978337e8939ca1f35d76ecf8407 "$image" \
+            | sha512sum --strict -c -
+          shopt -s nullglob
+          packages=(artifacts/linux-*/linux-image-*-kernel-nc-alpha_*.deb)
+          test "${#packages[@]}" -eq 1
+          (cd "$(dirname "${packages[0]}")" && sha256sum --strict -c SHA256SUMS)
+          KERNEL_NC_FIREWALL_PROBE=tests/systemd-ip-firewall.py scripts/smoke-debian "$image" "${packages[0]}" /usr/share/OVMF/OVMF_CODE_4M.fd
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: kernel-nc-debian-recovery
+          path: artifacts/linux-*/*.debian-qemu.log
+          if-no-files-found: warn
+  uefi-live:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: kernel-nc-amd64-universal
+          path: artifacts
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y qemu-system-x86 busybox-static cpio grub-common grub-efi-amd64-bin ovmf squashfs-tools xorriso mtools
+      - run: |
+          shopt -s nullglob
+          images=(artifacts/linux-*/bzImage)
+          test "${#images[@]}" -eq 1
+          (cd "$(dirname "${images[0]}")" && sha256sum --strict -c SHA256SUMS)
+          scripts/smoke-iso "${images[0]}" "$(command -v busybox)" /usr/share/OVMF/OVMF_CODE_4M.fd
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: amd64-live-validation
+          path: artifacts/linux-*/*.iso-qemu.log
           if-no-files-found: warn
