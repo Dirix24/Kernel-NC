@@ -70,7 +70,7 @@ done
 
 run_firmware_case() {
     local name=$1 signer=$2 policy=$3 expected=$4 disk status=0
-    cp -- "$work/$policy.fd" "$work/$name.fd"
+    cp -- "$work/$policy.fd" "$work/case-$name.fd"
     disk=$work/$name.img
     truncate -s 64M "$disk"
     mformat -i "$disk" -F ::
@@ -80,7 +80,7 @@ run_firmware_case() {
     timeout 90s qemu-system-x86_64 -machine q35,smm=on,accel=tcg -m 768 -smp 2 \
         -global driver=cfi.pflash01,property=secure,value=on \
         -drive "if=pflash,format=raw,unit=0,readonly=on,file=$code" \
-        -drive "if=pflash,format=raw,unit=1,file=$work/$name.fd" \
+        -drive "if=pflash,format=raw,unit=1,file=$work/case-$name.fd" \
         -drive "if=none,id=esp,format=raw,file=$disk" -device ide-hd,drive=esp,bootindex=1 \
         -nic none -display none -monitor none -serial stdio -no-reboot \
         >"$logs/$name.log" 2>&1 || status=$?
