@@ -5,7 +5,7 @@ export LC_ALL=C TZ=UTC
 cd "$(dirname "$0")/.."
 root=$PWD
 mode=${1:-deb}
-case "$mode" in verify|image|deb|upstream) ;; *) echo 'Uso: scripts/build [verify|image|deb|upstream]' >&2; exit 2 ;; esac
+case "$mode" in verify|image|deb|secure-deb|upstream) ;; *) echo 'Uso: scripts/build [verify|image|deb|secure-deb|upstream]' >&2; exit 2 ;; esac
 version=$(<upstream/version)
 [[ $version =~ ^6\.12\.[0-9]+$ ]]
 fingerprint=647F28654894E3BD457199BE38DBBDC86092693E
@@ -35,14 +35,17 @@ export ARCH=x86_64 LOCALVERSION=-kernel-nc-alpha
 export SOURCE_DATE_EPOCH=1795996800
 export KBUILD_BUILD_TIMESTAMP="$(date -u -d "@$SOURCE_DATE_EPOCH")"
 export KBUILD_BUILD_USER=kernel-nc KBUILD_BUILD_HOST=build KBUILD_BUILD_VERSION=1
-export KDEB_PKGVERSION="$version-0.1.0~alpha3"
+export KDEB_PKGVERSION="$version-0.1.0~alpha3.1"
 source_dir="$work/$archive"
-if [[ $mode == deb ]]; then
+if [[ $mode == deb || $mode == secure-deb ]]; then
     patch_file=patches/debian-changelog-source-date-epoch.patch
     sha256sum "$patch_file" > "$work/packaging-patch.log"
     patch --directory="$source_dir" --strip=1 --forward --batch --fuzz=0 < "$patch_file"
 fi
-kmake=(make -C "$source_dir")
+# Objtool is packaged with DWARF in linux-headers. Normalize the private
+# staging path in host-tool debug information, including its libsubcmd.
+kmake=(make -C "$source_dir"
+       "HOSTCFLAGS=${HOSTCFLAGS:+$HOSTCFLAGS }-fdebug-prefix-map=$source_dir=.")
 fragments=(
     architectures/amd64/base.config
     architectures/amd64/hardening.config
@@ -51,6 +54,12 @@ fragments=(
 )
 if [[ $mode == upstream ]]; then
     export LOCALVERSION=
+elif [[ $mode == secure-deb ]]; then
+    export LOCALVERSION=-secure-kernel-nc-alpha
+    export KDEB_PKGVERSION="$version-0.1.0~beta1.secure1"
+    fragments+=(architectures/amd64/secure.config)
+    # The fresh source tree generates a private signing key for this build only.
+    trap 'rm -f -- "$source_dir/certs/signing_key.pem"' EXIT
 fi
 "${kmake[@]}" x86_64_defconfig
 if [[ $mode != upstream ]]; then
@@ -73,12 +82,12 @@ if [[ $mode != upstream ]]; then
 fi
 jobs=${JOBS:-$(nproc)}
 case "$mode" in
-    deb) target=bindeb-pkg ;;
+    deb|secure-deb) target=bindeb-pkg ;;
     image) target=all ;;
     upstream) target=bzImage ;;
 esac
 "${kmake[@]}" -j "$jobs" "$target"
-if [[ $mode == deb ]]; then
+if [[ $mode == deb || $mode == secure-deb ]]; then
     changelog_timestamp=$(dpkg-parsechangelog --file="$source_dir/debian/changelog" -S Timestamp)
     if [[ $changelog_timestamp != "$SOURCE_DATE_EPOCH" ]]; then
         printf 'Fecha de changelog inesperada: %s\n' "$changelog_timestamp" >&2
@@ -86,15 +95,29 @@ if [[ $mode == deb ]]; then
     fi
     printf 'SOURCE_DATE_EPOCH=%s\n' "$changelog_timestamp"
 fi
+if [[ $mode == secure-deb ]]; then
+    tests/build-module-policy "$source_dir" "$work/module-policy"
+    for package in "$work"/*.deb; do
+        dpkg-deb --fsys-tarfile "$package" | tar -tf - > "$work/package-files"
+        if grep -Eq '(^|/)signing_key\.pem$' "$work/package-files"; then
+            echo "El paquete contiene una clave de firma privada: $package" >&2
+            exit 1
+        fi
+    done
+    rm -f -- "$work/package-files"
+fi
 cp "$source_dir/arch/x86/boot/bzImage" "$source_dir/.config" "$work/"
 (
     cd "$work"
     files=(bzImage .config)
-    if [[ $mode == deb ]]; then
+    if [[ $mode == deb || $mode == secure-deb ]]; then
         shopt -s nullglob
         packages=(linux-image-*.deb)
         (( ${#packages[@]} > 0 ))
         files+=(*.deb)
+    fi
+    if [[ $mode == secure-deb ]]; then
+        files+=(module-policy/*.ko)
     fi
     sha256sum "${files[@]}" > SHA256SUMS
 )
