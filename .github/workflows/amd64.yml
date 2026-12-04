@@ -36,6 +36,10 @@ jobs:
       KERNEL_NC_MEMORY_PROBE: build/memory-probe
     steps:
       - uses: actions/checkout@v4
+      - name: Probar rechazo del perfil y validar el informe de laboratorio
+        run: |
+          tests/amd64-profile-gate
+          tests/amd64-lab-report
       - id: profile
         env:
           REQUESTED_PROFILE: ${{ inputs.profile }}
@@ -65,11 +69,7 @@ jobs:
           images=(build/linux-*/bzImage)
           test "${#images[@]}" -eq 1
           artifact=$(dirname "${images[0]}")
-          {
-            git rev-parse HEAD
-            scripts/check-amd64-profile "$BUILD_MODE" "$artifact"
-          } 2>&1 | tee "$artifact/profile-verification.log"
-          (cd "$artifact" && sha256sum profile-verification.log >> SHA256SUMS)
+          scripts/verify-amd64-artifact "$BUILD_MODE" "$artifact"
       - run: |
           cc -std=c17 -O2 -Wall -Wextra -Werror -static tests/memory.c -o "$KERNEL_NC_MEMORY_PROBE"
       - run: |

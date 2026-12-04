@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-2.0-only
+set -euo pipefail
+export LC_ALL=C
+
+root=$(cd "$(dirname -- "$0")/.." && pwd)
+work=$(mktemp -d)
+trap 'rm -rf -- "$work"' EXIT
+mkdir -p "$work/evidence/subdir"
+printf '%s\n' 'dato-personal-de-control' > "$work/evidence/subdir/nombre-personal.log"
+printf '%s\n' 'archivo fuera del recinto' > "$work/outside.log"
+: > "$work/evidence/empty"
+: > "$work/bad.deb"
+mkfifo "$work/evidence/fifo"
+ln -s ../outside.log "$work/evidence/link"
+ln -s subdir "$work/evidence/linkdir"
+ln -s "$work/evidence/results" "$work/evidence/results-link"
+
+reject() {
+    local output=$work/blocked status=0
+    "$root/scripts/amd64-lab-report" banco-001 "$work/bad.deb" "$output" "$1" \
+        >"$work/stdout" 2>"$work/stderr" || status=$?
+    [[ $status == 2 && ! -e $output ]]
+}
+
+for file in absent empty fifo /etc/passwd ../outside.log link linkdir/nombre-personal.log subdir/../empty; do
+    printf 'nvme\tAPROBADO\t%s\n' "$file" > "$work/evidence/results"
+    reject "$work/evidence/results"
+done
+printf 'nvme\tAPROBADO\tsubdir/nombre-personal.log\tcolumna-extra\n' > "$work/evidence/results"
+reject "$work/evidence/results"
+printf 'nvme\tAPROBADO\tsubdir/nombre-personal.log\nnvme\tFALLO\tsubdir/nombre-personal.log\n' > "$work/evidence/results"
+reject "$work/evidence/results"
+printf 'nvme\tAPROBADO\tsubdir/nombre-personal.log\000\n' > "$work/evidence/results"
+reject "$work/evidence/results"
+printf 'nvme\tAPROBADO\tsubdir/nombre-personal.log\n' > "$work/evidence/results"
+reject "$work/evidence/results-link"
+status=0
+"$root/scripts/amd64-lab-report" banco-001 "$work/bad.deb" "$work/report" "$work/evidence/results" || status=$?
+test "$status" -eq 1
+hash=$(sha256sum < "$work/evidence/subdir/nombre-personal.log")
+grep -Fxq $'nvme\tAPROBADO\tSHA-256 '"${hash%% *}" "$work/report/resultados.tsv"
+grep -Fxq $'sata\tNO PROBADO\t' "$work/report/resultados.tsv"
+grep -Fq $'Paquete exacto RC\tFALLO' "$work/report/resultados.tsv"
+test "$(stat -c %a "$work/report")" = 700
+test "$(stat -c %a "$work/report/resultados.tsv")" = 600
+if grep -R -F -e nombre-personal -e dato-personal "$work/report"; then exit 1; fi
+
+ln -s "$work/report" "$work/existing"
+status=0
+"$root/scripts/amd64-lab-report" banco-001 "$work/bad.deb" "$work/existing" >/dev/null 2>&1 || status=$?
+test "$status" -ne 0
+test -L "$work/existing"
+echo 'PASS: rutas, hashes, exclusión de datos personales y estados de laboratorio'

@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-2.0-only
+set -euo pipefail
+
+root=$(cd "$(dirname -- "$0")/.." && pwd)
+work=$(mktemp -d)
+trap 'rm -rf -- "$work"' EXIT
+version=$(<"$root/upstream/version")
+mkdir -p "$work/pkg/DEBIAN" "$work/artifact"
+cat > "$work/pkg/DEBIAN/control" <<CONTROL
+Package: linux-image-$version-kernel-nc-alpha
+Version: $version
+Architecture: amd64
+Maintainer: Kernel-NC CI <ci@example.invalid>
+Description: Standard AMD64 control package for the secure profile rejection
+CONTROL
+dpkg-deb --root-owner-group --build "$work/pkg" "$work/artifact/linux-image-test.deb" >/dev/null
+(cd "$work/artifact" && sha256sum linux-image-test.deb > SHA256SUMS)
+cp "$work/artifact/SHA256SUMS" "$work/before"
+
+status=0
+"$root/scripts/verify-amd64-artifact" secure-deb "$work/artifact" >"$work/output" 2>&1 || status=$?
+test "$status" -eq 1
+grep -Fq 'se esperaba linux-image' "$work/output"
+cmp "$work/before" "$work/artifact/SHA256SUMS"
+echo 'PASS: un paquete estándar no supera el paso de publicación seguro'
