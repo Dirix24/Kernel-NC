@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+# Requires ukify, the systemd EFI stub, virt-fw-vars and QEMU/OVMF.
+set -euo pipefail
+
+if [[ $# != 6 ]]; then
+    echo "Uso: $0 DIRECTORIO_ARTEFACTO OVMF_CODE_SEGURO OVMF_VARS_VACIO EFI_STUB BUSYBOX_ESTATICO DIRECTORIO_LOGS" >&2
+    exit 2
+fi
+artifact=$(realpath -- "$1")
+code=$(realpath -- "$2")
+vars=$(realpath -- "$3")
+stub=$(realpath -- "$4")
+busybox=$(realpath -- "$5")
+logs=$6
+mkdir -p -- "$logs"
+work=$(mktemp -d)
+trap 'rm -rf -- "$work"' EXIT
+umask 077
+
+# Start from blank firmware variables and provision two disposable identities.
+for name in trusted foreign; do
+    openssl req -new -x509 -newkey rsa:2048 -nodes -sha256 -days 1 \
+        -subj "/CN=Kernel-NC VM $name/" -keyout "$work/$name.key" \
+        -out "$work/$name.crt" 2>"$work/openssl-$name.log" || {
+            cat "$work/openssl-$name.log" >&2
+            exit 1
+        }
+done
+owner=7e8f644f-0d7e-4e27-a41b-7af94fa65b02
+virt-fw-vars -i "$vars" -o "$work/enrolled.fd" --set-pk "$owner" "$work/trusted.crt" \
+    --add-kek "$owner" "$work/trusted.crt" --add-db "$owner" "$work/trusted.crt" --secure-boot
+
+mkdir -p "$work/initramfs/bin" "$work/initramfs/dev"
+cp -- "$busybox" "$work/initramfs/bin/busybox"
+cat > "$work/initramfs/init" <<'INIT'
+#!/bin/busybox sh
+set -eu
+/bin/busybox dmesg | /bin/busybox grep -F 'Secure boot enabled'
+echo KERNEL_NC_SECURE_BOOT_OK
+/bin/busybox poweroff -f
+INIT
+chmod +x "$work/initramfs/init"
+(cd "$work/initramfs" && find . -print0 | cpio --null -o -H newc --quiet) >"$work/initramfs.cpio"
+(cd "$artifact" && sha256sum --strict -c SHA256SUMS)
+ukify build --linux "$artifact/bzImage" --initrd "$work/initramfs.cpio" --stub "$stub" \
+    --cmdline 'console=ttyS0 rdinit=/init panic=1' --output "$work/unsigned.efi"
+
+for name in trusted foreign; do
+    sbsign --key "$work/$name.key" --cert "$work/$name.crt" \
+        --output "$work/$name.efi" "$work/unsigned.efi"
+    sbverify --cert "$work/$name.crt" "$work/$name.efi"
+    cp -- "$work/enrolled.fd" "$work/$name.fd"
+    disk=$work/$name.img
+    truncate -s 64M "$disk"
+    mformat -i "$disk" -F ::
+    mmd -i "$disk" ::/EFI ::/EFI/BOOT
+    mcopy -i "$disk" "$work/$name.efi" ::/EFI/BOOT/BOOTX64.EFI
+
+    status=0
+    timeout 90s qemu-system-x86_64 -machine q35,smm=on,accel=tcg -m 768 -smp 2 \
+        -global driver=cfi.pflash01,property=secure,value=on \
+        -drive "if=pflash,format=raw,unit=0,readonly=on,file=$code" \
+        -drive "if=pflash,format=raw,unit=1,file=$work/$name.fd" \
+        -drive "if=none,id=esp,format=raw,file=$disk" -device ide-hd,drive=esp,bootindex=1 \
+        -nic none -display none -monitor none -serial stdio -no-reboot \
+        >"$logs/$name.log" 2>&1 || status=$?
+    if [[ $name == trusted ]]; then
+        [[ $status == 0 ]] && grep -aFq KERNEL_NC_SECURE_BOOT_OK "$logs/$name.log" || {
+            tail -80 "$logs/$name.log" >&2
+            exit 1
+        }
+    else
+        # A boot manager left waiting without a valid target is bounded by timeout.
+        [[ $status == 0 || $status == 124 ]] &&
+            grep -aEiq 'Access Denied|Security Violation' "$logs/$name.log" &&
+            ! grep -aFq KERNEL_NC_SECURE_BOOT_OK "$logs/$name.log" || {
+                tail -80 "$logs/$name.log" >&2
+                exit 1
+            }
+    fi
+    echo "PASS: Secure Boot firmware case $name"
+done
