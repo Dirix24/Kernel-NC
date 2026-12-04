@@ -68,13 +68,33 @@ printf 'expected_cpus=%s expected_memory=%s\n' "$cpus" "$memory" > "$tmp/root/vm
 qemu_devices=()
 if (( $# == 3 )); then
     package=$(realpath "$3")
-    [[ $(dpkg-deb -f "$package" Architecture) == amd64 ]]
+    if [[ $(dpkg-deb -f "$package" Architecture) != amd64 ]]; then
+        echo 'KERNEL_NC_PREFLIGHT_ARCH incorrecta para AMD64' >&2
+        exit 1
+    fi
+    package_name=$(dpkg-deb -f "$package" Package)
+    if [[ ! $package_name =~ ^linux-image-6\.12\.[0-9]+-kernel-nc-alpha$ ]]; then
+        echo 'KERNEL_NC_PREFLIGHT_PACKAGE se requiere un paquete de imagen Kernel-NC' >&2
+        exit 1
+    fi
     dpkg-deb -x "$package" "$tmp/package"
     releases=("$tmp/package/lib/modules/"*)
     (( ${#releases[@]} == 1 ))
     release=${releases[0]##*/}
+    if [[ $package_name != "linux-image-$release" ]]; then
+        echo 'KERNEL_NC_PREFLIGHT_RELEASE el paquete y el árbol de módulos discrepan' >&2
+        exit 1
+    fi
     cmp "$image" "$tmp/package/boot/vmlinuz-$release"
     depmod -b "$tmp/package" "$release"
+    for module in "$disk_module" "$network_module"; do
+        [[ -n $module ]] || continue
+        if ! path=$(modinfo -b "$tmp/package" -k "$release" -F filename "$module" 2>/dev/null) ||
+            [[ $path != "$tmp/package/"* || ! -s $path ]]; then
+            printf 'KERNEL_NC_PREFLIGHT_MODULE falta %s\n' "$module" >&2
+            exit 1
+        fi
+    done
     mkdir -p "$tmp/root/lib"
     mv "$tmp/package/lib/modules" "$tmp/root/lib/modules"
     truncate -s 64M "$tmp/disk.img"
