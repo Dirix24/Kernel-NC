@@ -176,7 +176,7 @@ jobs:
           path: artifacts
       - run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends kmod sbsigntool systemd-ukify systemd-boot-efi python3-virt-firmware qemu-system-x86 ovmf busybox-static cpio mtools
+          sudo apt-get install -y --no-install-recommends kmod sbsigntool efitools systemd-ukify systemd-boot-efi python3-virt-firmware qemu-system-x86 ovmf busybox-static cpio mtools
       - name: Validar UKI y política esperada
         env:
           BUILD_MODE: ${{ needs.build.outputs.profile }}
