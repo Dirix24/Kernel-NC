@@ -18,18 +18,37 @@ case "$profile" in
     compact) machine=pc; memory=512; cpus=1; virtio=(,disable-modern=on) ;;
     modern) machine=q35; memory=1024; cpus=2; virtio=(,disable-legacy=on) ;;
     multicore) machine=q35; memory=2048; cpus=4; virtio=(,disable-legacy=on) ;;
+    sata) machine=q35; memory=3072; cpus=3; virtio=() ;;
+    usb) machine=q35; memory=768; cpus=2; virtio=() ;;
     *) echo "Perfil de QEMU desconocido: $profile" >&2; exit 2 ;;
 esac
 disk_module=virtio_blk
+network_module=virtio_net
+network_driver=virtio_net
 disk_device=/dev/vda
-storage_device="virtio-blk-pci,drive=storage${virtio[0]:-}"
-if [[ $profile == multicore ]]; then
-    disk_module=nvme
-    disk_device=/dev/nvme0n1
-    storage_device=nvme,drive=storage,serial=knc-test
-fi
+storage=(-device "virtio-blk-pci,drive=storage${virtio[0]:-}")
+network_device="virtio-net-pci,netdev=network,romfile=${virtio[0]:-}"
+case "$profile" in
+    multicore)
+        disk_module=nvme
+        disk_device=/dev/nvme0n1
+        storage=(-device nvme,drive=storage,serial=knc-test)
+        ;;
+    sata|usb)
+        disk_module=
+        network_module=
+        network_driver=e1000e
+        disk_device=/dev/sda
+        network_device=e1000e,netdev=network,romfile=
+        if [[ $profile == sata ]]; then
+            storage=(-device ide-hd,drive=storage,bus=ide.0)
+        else
+            storage=(-device qemu-xhci,id=xhci -device usb-storage,bus=xhci.0,drive=storage)
+        fi
+        ;;
+esac
 suspend=${KERNEL_NC_SUSPEND:-0}
-if [[ $suspend != 0 && ( $suspend != 1 || $# != 3 || $profile == compact || $profile == baseline ) ]]; then
+if [[ $suspend != 0 && ( $suspend != 1 || $# != 3 || ( $profile != modern && $profile != multicore ) ) ]]; then
     echo 'La suspensión requiere el paquete y el perfil modern o multicore' >&2
     exit 2
 fi
@@ -45,6 +64,7 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/root/"{bin,dev,proc,sys,mnt}
 cp "$busybox" "$tmp/root/bin/busybox"
+printf 'expected_cpus=%s expected_memory=%s\n' "$cpus" "$memory" > "$tmp/root/vm.conf"
 qemu_devices=()
 if (( $# == 3 )); then
     package=$(realpath "$3")
@@ -59,12 +79,20 @@ if (( $# == 3 )); then
     mv "$tmp/package/lib/modules" "$tmp/root/lib/modules"
     truncate -s 64M "$tmp/disk.img"
     mkfs.ext4 -q -F "$tmp/disk.img"
-    printf 'export disk_module=%s disk_device=%s\n' "$disk_module" "$disk_device" > "$tmp/root/disk.conf"
+    printf 'export disk_module=%s disk_device=%s network_module=%s network_driver=%s profile=%s\n' \
+        "$disk_module" "$disk_device" "$network_module" "$network_driver" "$profile" > "$tmp/root/disk.conf"
+    netdev=user,id=network
+    if [[ $profile == sata || $profile == usb ]]; then
+        mkdir "$tmp/tftp"
+        head -c 65536 "$busybox" > "$tmp/tftp/payload"
+        cp "$tmp/tftp/payload" "$tmp/root/network-payload"
+        netdev="$netdev,tftp=$tmp/tftp"
+    fi
     qemu_devices=(
         -drive "if=none,id=storage,format=raw,file=$tmp/disk.img"
-        -device "$storage_device"
-        -netdev user,id=network
-        -device "virtio-net-pci,netdev=network,romfile=${virtio[0]:-}"
+        "${storage[@]}"
+        -netdev "$netdev"
+        -device "$network_device"
     )
 fi
 cat > "$tmp/root/init" <<'INIT'
@@ -80,20 +108,34 @@ if [ -r /proc/sys/kernel/unprivileged_bpf_disabled ]; then
     /bin/busybox grep -Eq '^[12]$' /proc/sys/kernel/unprivileged_bpf_disabled
     echo KERNEL_NC_BPF_POLICY_OK
 fi
-/bin/busybox grep -q '^processor' /proc/cpuinfo
-/bin/busybox grep -q '^MemTotal:' /proc/meminfo
+. /vm.conf
+actual_cpus=$(/bin/busybox grep -c '^processor' /proc/cpuinfo)
+actual_memory=$(/bin/busybox awk '/^MemTotal:/ {print $2}' /proc/meminfo)
+[ "$actual_cpus" -eq "$expected_cpus" ]
+[ "$actual_memory" -ge "$((expected_memory * 768))" ]
+printf 'KERNEL_NC_RESOURCES_OK vcpus=%s memory_kib=%s\n' "$actual_cpus" "$actual_memory"
 /bin/busybox uname -r | /bin/busybox grep -E '^6\.12\.[0-9]+-kernel-nc-alpha$'
 load_devices() {
-    /bin/busybox modprobe "$disk_module"
-    /bin/busybox modprobe virtio_net
-    /bin/busybox grep -q "^$disk_module " /proc/modules
-    /bin/busybox grep -q '^virtio_net ' /proc/modules
+    for module in "$disk_module" "$network_module"; do
+        if [ -n "$module" ]; then
+            /bin/busybox modprobe "$module"
+            /bin/busybox grep -q "^$module " /proc/modules
+        fi
+    done
 
     # NVMe discovers namespaces asynchronously and can return from modprobe
     # before devtmpfs creates the block device.
     tries=0
     while [ "$tries" -lt 30 ]; do
         if [ -b "$disk_device" ] && [ -d /sys/class/net/eth0 ]; then
+            driver=$(/bin/busybox readlink -f /sys/class/net/eth0/device/driver)
+            [ "${driver##*/}" = "$network_driver" ]
+            disk=$(/bin/busybox readlink -f "/sys/class/block/${disk_device##*/}")
+            case "$profile:$disk" in
+                sata:*/ata[0-9]*/*|usb:*/usb[0-9]*/*|baseline:*|compact:*|modern:*|multicore:*) ;;
+                *) echo "Ruta inesperada: $disk" >&2; return 1 ;;
+            esac
+            printf 'KERNEL_NC_DEVICES_OK disk=%s net=%s\n' "$disk" "$network_driver"
             return
         fi
         tries=$((tries + 1))
@@ -116,7 +158,7 @@ if [ -d /lib/modules ]; then
     /bin/busybox umount /mnt
     echo KERNEL_NC_STORAGE_OK
 
-    /bin/busybox ip addr add 10.0.2.15/24 dev eth0
+    /bin/busybox ip addr replace 10.0.2.15/24 dev eth0
     /bin/busybox ip link set eth0 up
     /bin/busybox ping -c 3 -W 5 10.0.2.2
     echo KERNEL_NC_NETWORK_OK
@@ -127,16 +169,23 @@ fi
 if [ -f /soak-seconds ]; then
     /bin/busybox sh /bin/soak "$(/bin/busybox cat /soak-seconds)"
     /bin/busybox ip link set eth0 down
-    /bin/busybox modprobe -r virtio_net
-    /bin/busybox modprobe -r "$disk_module"
+    for module in "$network_module" "$disk_module"; do
+        if [ -n "$module" ]; then
+            /bin/busybox modprobe -r "$module"
+        fi
+    done
     load_devices
     /bin/busybox mount -t ext4 -o ro "$disk_device" /mnt
     /bin/busybox cmp /payload /mnt/soak.bin
     /bin/busybox umount /mnt
-    /bin/busybox ip addr add 10.0.2.15/24 dev eth0
+    /bin/busybox ip addr replace 10.0.2.15/24 dev eth0
     /bin/busybox ip link set eth0 up
     /bin/busybox ping -q -c 3 -W 5 10.0.2.2
-    echo KERNEL_NC_RELOAD_OK
+    if [ -n "$network_module" ] || [ -n "$disk_module" ]; then
+        echo KERNEL_NC_RELOAD_OK
+    else
+        echo KERNEL_NC_BUILTIN_RECOVERY_OK
+    fi
 fi
 echo KERNEL_NC_BOOT_OK
 if [ -f /test-suspend ]; then
@@ -168,6 +217,7 @@ fi
 chmod +x "$tmp/root/init"
 (cd "$tmp/root"; find . -print0 | cpio --null -o -H newc --quiet) > "$tmp/initramfs.cpio"
 printf 'KERNEL_NC_VM profile=%s machine=%s memory_mib=%s vcpus=%s\n' "$profile" "$machine" "$memory" "$cpus" | tee "$log"
+qemu-system-x86_64 --version | sed -n '1p' | tee -a "$log"
 if [[ $suspend == 1 ]]; then
     timeout 150 python3 "$(dirname "$0")/qmp-resume.py" "$tmp/qmp" > "$log.qmp.log" 2>&1 &
     resume_pid=$!
@@ -192,7 +242,11 @@ if [[ $soak != 0 ]]; then
     normalized="$tmp/soak.log"
     tr -d '\r' < "$log" > "$normalized"
     grep -Fx KERNEL_NC_SOAK_OK "$normalized"
-    grep -Fx KERNEL_NC_RELOAD_OK "$normalized"
+    if [[ $profile == sata || $profile == usb ]]; then
+        grep -Fx KERNEL_NC_BUILTIN_RECOVERY_OK "$normalized"
+    else
+        grep -Fx KERNEL_NC_RELOAD_OK "$normalized"
+    fi
     for workload in cpu memory disk network; do
         awk -v workload="$workload" -v duration="$soak" '
             $1 == "KERNEL_NC_SOAK_WORKER" && $2 == "workload=" workload {
