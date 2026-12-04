@@ -108,6 +108,37 @@ jobs:
           name: amd64-live-validation
           path: artifacts/linux-*/*.iso-qemu.log
           if-no-files-found: warn
+  efi-signature:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: kernel-nc-amd64-universal
+          path: artifacts
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends sbsigntool systemd-ukify systemd-boot-efi python3-virt-firmware qemu-system-x86 ovmf busybox-static cpio mtools
+      - run: |
+          set -o pipefail
+          shopt -s nullglob
+          images=(artifacts/linux-*/bzImage)
+          test "${#images[@]}" -eq 1
+          artifact=$(dirname "${images[0]}")
+          tests/amd64-efi-signature "$artifact" 2>&1 | tee efi-signature.log
+          tests/amd64-secure-boot-vm "$artifact" /usr/share/OVMF/OVMF_CODE_4M.secboot.fd \
+            /usr/share/OVMF/OVMF_VARS_4M.fd /usr/lib/systemd/boot/efi/linuxx64.efi.stub \
+            "$(command -v busybox)" secure-boot-logs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: amd64-efi-signature
+          path: |
+            efi-signature.log
+            secure-boot-logs/*.log
+          if-no-files-found: warn
   vm-matrix:
     needs: build
     runs-on: ubuntu-24.04
@@ -203,29 +234,4 @@ jobs:
             build/linux-*/build.log
             build/linux-*/signature.status
             build/linux-*/upstream.sha256
-          if-no-files-found: warn
-  efi-signature:
-    needs: build
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: kernel-nc-amd64-universal
-          path: artifacts
-      - run: |
-          sudo apt-get update
-          sudo apt-get install -y sbsigntool
-      - run: |
-          set -o pipefail
-          shopt -s nullglob
-          images=(artifacts/linux-*/bzImage)
-          test "${#images[@]}" -eq 1
-          tests/amd64-efi-signature "$(dirname "${images[0]}")" 2>&1 | tee efi-signature.log
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: amd64-efi-signature
-          path: efi-signature.log
           if-no-files-found: warn
