@@ -27,3 +27,9 @@ Guardar serie completa, retorno del supervisor, versión de QEMU, commit, paquet
 Comparar los avisos con la ventana de espera de las vCPU. Si aparecen solo con presión y coinciden con vCPU privadas de ejecución, repetir bajo el mismo límite y con el anfitrión aislado para confirmar la asociación. Si aparecen sin presión o en KVM, conservar las trazas y estudiar la ruta del kernel y temporizadores con el mismo binario. Ninguna serie sin avisos identifica por sí sola la causa de la incidencia previa.
 
 [Resistencia Alpha 3](https://github.com/Dirix24/Kernel-NC/actions/runs/47308545322/artifacts/15839013694) · [Resistencia RC1](https://github.com/Dirix24/Kernel-NC/actions/runs/47313026513/artifacts/15840406829)
+
+## Primer control con Alpha 2
+
+Un arranque TCG sin carga externa deliberada usó la imagen original, QEMU 10.0.13, cuatro vCPU y 2048 MiB. Pasó CPU y red durante 182 segundos y memoria y NVMe durante 183 segundos. El registro serie tiene SHA-256 `aebfafed4585172428d96f1beb0a7196ca0ea679efb1cfae8d8a65f85437a13e` y la telemetría de CPU del anfitrión `02112d21dc67cdefbd2782ff19ada989ad5e35171c23f2de5d32437be7441793`. Los registros completos se conservan en el directorio de trabajo `rcu-alpha2-control.lQhwIxq3`.
+
+En el incidente histórico, los diez avisos del temporizador muestran `cpu=2 timer-softirq=3` sin incremento. Linux documenta que un contador inmóvil refuerza la hipótesis de un problema en la entrega o procesamiento del temporizador. Aquí faltan las trazas de planificación de la vCPU y de entrega del temporizador que permitan asignar la causa al anfitrión, QEMU o el huésped. [Documentación del detector RCU de Linux 6.12](https://docs.kernel.org/6.12/RCU/stallwarn.html)
