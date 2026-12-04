@@ -25,6 +25,41 @@ if [[ $name != "linux-image-$expected" || $(dpkg-deb -f "$package" Architecture)
     exit 1
 fi
 
+headers=("$artifact"/linux-headers-*.deb)
+userspace=("$artifact"/linux-libc-dev_*.deb)
+(( ${#headers[@]} == 1 && ${#userspace[@]} == 1 ))
+required=(bzImage .config "${package##*/}" "${headers[0]##*/}" "${userspace[0]##*/}")
+if [[ $profile == secure-deb ]]; then
+    required+=(module-policy/{trusted,unsigned,foreign}.ko)
+fi
+if [[ -f "$artifact/profile-verification.log" ]]; then
+    if grep -Fq '  profile-verification.log' "$artifact/SHA256SUMS"; then
+        required+=(profile-verification.log)
+    fi
+fi
+printf '%s\n' "${required[@]}" | awk '
+    FNR == NR { required[$0] = 1; next }
+    {
+        name = substr($0, 67)
+        if (substr($0, 1, 64) !~ /^[[:xdigit:]]+$/ ||
+            substr($0, 65, 2) != "  " || !(name in required) || seen[name]++) {
+            print "Entrada no permitida o duplicada en SHA256SUMS: línea " FNR > "/dev/stderr"
+            invalid = 1
+        }
+    }
+    END {
+        for (name in required) {
+            if (!(name in seen)) {
+                print "Falta en SHA256SUMS: " name > "/dev/stderr"
+                invalid = 1
+            }
+        }
+        exit invalid
+    }
+' - "$artifact/SHA256SUMS"
+for file in "${required[@]}"; do
+    [[ -f "$artifact/$file" && ! -L "$artifact/$file" ]]
+done
 (cd "$artifact" && sha256sum --strict -c SHA256SUMS)
 root=$(mktemp -d)
 trap 'rm -rf -- "$root"' EXIT
@@ -45,11 +80,15 @@ if [[ $profile == secure-deb ]]; then
     for fixture in trusted unsigned foreign; do
         test -s "$artifact/module-policy/$fixture.ko"
     done
+    signer_key=$(modinfo -F sig_key "$artifact/module-policy/trusted.ko")
+    foreign_key=$(modinfo -F sig_key "$artifact/module-policy/foreign.ko")
+    [[ -n $signer_key && -n $foreign_key && $signer_key != "$foreign_key" &&
+       -z $(modinfo -F sig_key "$artifact/module-policy/unsigned.ko") ]]
     find "${trees[0]}" -type f -name '*.ko*' -print0 >"$root/module-list"
     count=0
     while IFS= read -r -d '' module; do
         if [[ $(modinfo -F sig_hashalgo "$module") != sha256 ||
-              -z $(modinfo -F signer "$module") ||
+              $(modinfo -F sig_key "$module") != "$signer_key" ||
               $(modinfo -F vermagic "$module") != "$release "* ]]; then
             printf 'Firma o identidad de módulo inválida: %s\n' "${module##*/}" >&2
             exit 1

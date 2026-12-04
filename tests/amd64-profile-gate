@@ -24,3 +24,21 @@ test "$status" -eq 1
 grep -Fq 'se esperaba linux-image' "$work/output"
 cmp "$work/before" "$work/artifact/SHA256SUMS"
 echo 'PASS: un paquete estándar no supera el paso de publicación seguro'
+
+# A complete package name must still be individually committed by the manifest.
+sed -i "s/$version-kernel-nc-alpha/$version-secure-kernel-nc-alpha/" "$work/pkg/DEBIAN/control"
+dpkg-deb --root-owner-group --build "$work/pkg" "$work/artifact/linux-image-test.deb" >/dev/null
+touch "$work/artifact/"{bzImage,.config,linux-headers-test.deb,linux-libc-dev_test.deb}
+mkdir "$work/artifact/module-policy"
+touch "$work/artifact/module-policy/"{trusted,unsigned,foreign}.ko
+(
+    cd "$work/artifact"
+    sha256sum bzImage .config linux-headers-test.deb linux-libc-dev_test.deb module-policy/*.ko > SHA256SUMS
+)
+cp "$work/artifact/SHA256SUMS" "$work/before"
+status=0
+"$root/scripts/verify-amd64-artifact" secure-deb "$work/artifact" >"$work/output" 2>&1 || status=$?
+test "$status" -eq 1
+grep -Fxq 'Falta en SHA256SUMS: linux-image-test.deb' "$work/output"
+cmp "$work/before" "$work/artifact/SHA256SUMS"
+echo 'PASS: un manifiesto que omite el paquete no supera el paso de publicación'

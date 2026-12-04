@@ -14,3 +14,5 @@ La decisión se toma sobre el commit, la huella SHA-256 y la cadena de firma de 
 | Incidencias | Conservar el incidente RCU y decidir su tratamiento con trazas comparables. | Abierto. [Expediente RCU](investigacion-rcu.md). |
 
 Se mantiene [RC1 como prerelease](https://github.com/Dirix24/Kernel-NC/releases/tag/v0.1.0-rc1-amd64). El paquete de imagen publicado conserva SHA-256 `e150a252bf5ba3c1ece7cfbf42e21a7b2c6d18f5c0a18735e46a7e77617c02cf` y el commit compilado `973307ef6c5affd4350e41cc670106344cf13ca1`. Los criterios físicos y administrativos impiden declarar Stable.
+
+El ensayo de laboratorio de rotación EFI verifica aceptación de la clave nueva y rechazo de la antigua registrada en `dbx`. La prueba usa claves efímeras y copias OVMF desechables. El estado administrativo requiere todavía custodia, rotación y revocación con la política real del operador. [Procedimiento de claves](release-candidate-amd64.md#ensayo-local-y-operativo-de-rotación)
