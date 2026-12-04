@@ -1,0 +1,113 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-2.0-only
+set -euo pipefail
+export LC_ALL=C
+
+if (( $# != 4 )); then
+    echo 'Uso: scripts/bench-amd64 DIR_UPSTREAM DIR_KERNEL_NC BUSYBOX_ESTATICO SALIDA' >&2
+    exit 2
+fi
+upstream=$(realpath "$1")
+candidate=$(realpath "$2")
+busybox=$(realpath "$3")
+mkdir -p "$4"
+output=$(realpath "$4")
+root=$(cd "$(dirname "$0")/.." && pwd)
+if readelf -l "$busybox" | grep 'INTERP' > /dev/null; then
+    echo 'Se requiere un BusyBox estático' >&2
+    exit 2
+fi
+for artifact in "$upstream" "$candidate"; do
+    (cd "$artifact" && sha256sum --strict -c SHA256SUMS)
+done
+if diff -u --label upstream --label kernel-nc "$upstream/.config" "$candidate/.config" > "$output/config.diff"; then
+    echo 'Las configuraciones coinciden'
+else
+    [[ $? == 1 ]]
+fi
+qemu-system-x86_64 --version > "$output/qemu-version.txt"
+lscpu > "$output/host-cpu.txt"
+sha256sum "$upstream/bzImage" "$candidate/bzImage" "$busybox" > "$output/inputs.sha256"
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+mkdir -p "$tmp/root/"{bin,dev,proc}
+cp "$busybox" "$tmp/root/bin/busybox"
+cc -std=c17 -O2 -Wall -Wextra -Werror -static "$root/tests/memory.c" -o "$tmp/root/bin/memory-probe"
+cat > "$tmp/root/init" <<'GUEST'
+#!/bin/busybox sh
+set -eu
+/bin/busybox mount -t devtmpfs devtmpfs /dev
+/bin/busybox mount -t proc proc /proc
+/bin/busybox cat /proc/version
+/bin/busybox grep -E '^MemTotal:' /proc/meminfo
+[ "$(/bin/busybox grep -c '^processor' /proc/cpuinfo)" -eq 2 ]
+/bin/busybox dd if=/bin/busybox of=/payload bs=1M count=1 iflag=fullblock status=none
+
+ticks() {
+    read -r uptime _ < /proc/uptime
+    echo "$((${uptime%.*} * 100 + 1${uptime#*.} - 100))"
+}
+sha_rounds() {
+    count=0
+    while [ "$count" -lt 200 ]; do
+        /bin/busybox sha256sum /payload > /dev/null
+        count=$((count + 1))
+    done
+}
+start=$(ticks)
+sha_rounds &
+first=$!
+sha_rounds &
+second=$!
+wait "$first"
+wait "$second"
+printf 'KERNEL_NC_BENCH cpu_centiseconds=%s\n' "$(( $(ticks) - start ))"
+start=$(ticks)
+count=0
+while [ "$count" -lt 12 ]; do
+    /bin/memory-probe > /dev/null
+    count=$((count + 1))
+done
+printf 'KERNEL_NC_BENCH memory_centiseconds=%s\n' "$(( $(ticks) - start ))"
+echo KERNEL_NC_BENCH_OK
+/bin/busybox poweroff -f
+GUEST
+chmod +x "$tmp/root/init"
+(cd "$tmp/root"; find . -print0 | cpio --null -o -H newc --quiet) > "$tmp/initramfs.cpio"
+for entry in upstream-1 candidate-1 candidate-2 upstream-2 upstream-3 candidate-3; do
+    case "$entry" in
+        upstream-*) artifact=$upstream ;;
+        candidate-*) artifact=$candidate ;;
+    esac
+    log="$output/$entry.log"
+    timeout --kill-after=10 180 qemu-system-x86_64 -machine q35,accel=tcg -cpu qemu64 -m 1024 -smp 2 \
+        -nodefaults -display none -serial stdio -monitor none -no-reboot \
+        -kernel "$artifact/bzImage" -initrd "$tmp/initramfs.cpio" \
+        -append 'console=ttyS0 rdinit=/init panic=1' 2>&1 | tee "$log"
+    grep -Fx KERNEL_NC_BENCH_OK < <(tr -d '\r' < "$log")
+    if grep -Ei 'Kernel panic|BUG:|WARNING: CPU:|Oops:|Out of memory:|soft lockup|blocked for more than|rcu.*(detected stalls|kthread starved)' "$log"; then
+        exit 1
+    fi
+done
+python3 - "$output" <<'PY' | tee "$output/medians.tsv"
+import re
+import statistics
+import sys
+from pathlib import Path
+
+directory = Path(sys.argv[1])
+print("workload\tupstream_cs\tkernel_nc_cs\tdelta_duration_pct")
+for workload in ("cpu", "memory"):
+    medians = []
+    for kernel in ("upstream", "candidate"):
+        times = []
+        for run in range(1, 4):
+            text = (directory / f"{kernel}-{run}.log").read_text()
+            values = re.findall(rf"^KERNEL_NC_BENCH {workload}_centiseconds=([1-9][0-9]*)$", text, re.M)
+            if len(values) != 1:
+                raise ValueError(f"{kernel}-{run}: {workload}")
+            times.append(int(values[0]))
+        medians.append(statistics.median(times))
+    upstream, candidate = medians
+    print(f"{workload}\t{upstream}\t{candidate}\t{(candidate / upstream - 1) * 100:+.2f}")
+PY
