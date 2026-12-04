@@ -28,7 +28,14 @@ memory_round() {
 }
 
 network_round() {
-    /bin/busybox ping -q -c 2 -W 5 10.0.2.2
+    /bin/busybox ping -q -c 2 -W 5 10.0.2.2 > /network-ping
+    /bin/busybox cat /network-ping
+    /bin/busybox grep -Fq '2 packets transmitted, 2 packets received, 0% packet loss' /network-ping
+    if [ -f /network-payload ]; then
+        /bin/busybox tftp -g -r payload -l /network-received 10.0.2.2
+        /bin/busybox cmp /network-payload /network-received
+        echo 'KERNEL_NC_TFTP_OK bytes=65536'
+    fi
 }
 
 # Run each full iteration as a subprocess so the timeout covers all its commands.

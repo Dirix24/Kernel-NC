@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-2.0-only
+set -euo pipefail
+export LC_ALL=C
+
+if (( $# > 1 )); then
+    echo 'Uso: scripts/amd64-driver-audit [PAQUETE_IMAGEN_DEB]' >&2
+    exit 2
+fi
+root=/
+release=$(uname -r)
+if (( $# == 1 )); then
+    package=$(realpath "$1")
+    [[ $(dpkg-deb -f "$package" Architecture) == amd64 ]]
+    root=$(mktemp -d)
+    trap 'rm -rf "$root"' EXIT
+    dpkg-deb -x "$package" "$root"
+    shopt -s nullglob
+    releases=("$root"/lib/modules/*)
+    (( ${#releases[@]} == 1 ))
+    release=${releases[0]##*/}
+fi
+printf 'Kernel auditado: %s\n' "$release"
+printf 'Aviso: el catálogo de firmware por módulo puede abarcar varios dispositivos.\n'
+for family in storage graphics audio wifi bluetooth ethernet; do
+    case "$family" in
+        storage) drivers=(ahci nvme xhci_pci usb_storage uas virtio_blk) ;;
+        graphics) drivers=(i915 amdgpu nouveau) ;;
+        audio) drivers=(snd_hda_intel snd_usb_audio) ;;
+        wifi) drivers=(iwlwifi ath9k ath10k_pci rtw88_pci mt7921e) ;;
+        bluetooth) drivers=(btusb bluetooth) ;;
+        ethernet) drivers=(e1000e r8169 igc virtio_net) ;;
+    esac
+    printf '\n%s\n' "$family"
+    for driver in "${drivers[@]}"; do
+        if ! path=$(modinfo -b "$root" -k "$release" -F filename "$driver" 2>/dev/null); then
+            printf '  %s: ausente del árbol de módulos\n' "$driver"
+            continue
+        fi
+        printf '  %s: %s\n' "$driver" "${path##*/}"
+        signer=$(modinfo -b "$root" -k "$release" -F signer "$driver")
+        if [[ -n $signer ]]; then
+            printf '    Firmante declarado: %s\n' "$signer"
+        fi
+        firmware=$(modinfo -b "$root" -k "$release" -F firmware "$driver")
+        if [[ -n $firmware ]]; then
+            printf '%s\n' "$firmware" | sort -u | sed 's/^/    Firmware declarado: /'
+        fi
+    done
+done
+if [[ -r $root/boot/config-$release ]]; then
+    printf '\nConfiguración de seguridad\n'
+    grep -E '^(# )?CONFIG_(MODULE_SIG(_FORCE)?|SECURITY_LOCKDOWN_LSM|EFI_STUB|STRICT_KERNEL_RWX|IOMMU_SUPPORT)(=| )' "$root/boot/config-$release" || true
+fi

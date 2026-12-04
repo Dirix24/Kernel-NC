@@ -32,6 +32,7 @@ jobs:
           packages=("$(dirname "${image[0]}")"/linux-image-*-kernel-nc-alpha_*.deb)
           test "${#packages[@]}" -eq 1
           (cd "$(dirname "${image[0]}")" && sha256sum --strict -c SHA256SUMS)
+          scripts/amd64-driver-audit "${packages[0]}" > "${image[0]}.drivers.log"
           scripts/smoke "${image[0]}" "$(command -v busybox)" "${packages[0]}"
           tr -d '\r' < "${image[0]}.qemu.log" > build/smoke.log
           for marker in BOOT MEMORY BPF_POLICY MODULES STORAGE NETWORK; do
@@ -120,6 +121,10 @@ jobs:
           - profile: modern
             suspend: 1
           - profile: multicore
+            suspend: 0
+          - profile: sata
+            suspend: 0
+          - profile: usb
             suspend: 0
     steps:
       - uses: actions/checkout@v4

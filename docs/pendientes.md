@@ -15,6 +15,8 @@ La prueba prolongada acepta entre 60 y 14400 segundos mediante `KERNEL_NC_SOAK_S
 
 La [matriz AMD64](compatibilidad-amd64.md) registra las familias de controladores, las carencias de firmware y los criterios por equipo. El trabajo `endurance` amplía el ensayo de CI a dos horas y conserva los registros de progreso.
 
+La [guía de pruebas físicas AMD64](pruebas-fisicas-amd64.md) incluye inventario en solo lectura, criterios de recuperación y la investigación de los avisos RCU.
+
 ## Siguientes etapas
 
 | Prioridad | Tarea | Criterio de aceptación |
