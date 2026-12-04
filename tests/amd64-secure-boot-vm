@@ -30,12 +30,22 @@ owner=7e8f644f-0d7e-4e27-a41b-7af94fa65b02
 virt-fw-vars -i "$vars" -o "$work/enrolled.fd" --set-pk "$owner" "$work/trusted.crt" \
     --add-kek "$owner" "$work/trusted.crt" --add-db "$owner" "$work/trusted.crt" --secure-boot
 
-mkdir -p "$work/initramfs/bin" "$work/initramfs/dev"
+mkdir -p "$work/initramfs/bin" "$work/initramfs/dev" "$work/initramfs/sys" "$work/initramfs/proc"
+if [[ -d "$artifact/module-policy" ]]; then
+    mkdir "$work/initramfs/module-policy"
+    for name in trusted unsigned foreign; do
+        cp -- "$artifact/module-policy/$name.ko" "$work/initramfs/module-policy/"
+    done
+    install -m 0755 "$(dirname -- "$0")/module-lockdown-init" "$work/initramfs/test-policy"
+fi
 cp -- "$busybox" "$work/initramfs/bin/busybox"
 cat > "$work/initramfs/init" <<'INIT'
 #!/bin/busybox sh
 set -eu
 /bin/busybox dmesg | /bin/busybox grep -F 'Secure boot enabled'
+if [ -x /test-policy ]; then
+    /test-policy
+fi
 echo KERNEL_NC_SECURE_BOOT_OK
 /bin/busybox poweroff -f
 INIT
@@ -69,6 +79,11 @@ for name in trusted foreign; do
             tail -80 "$logs/$name.log" >&2
             exit 1
         }
+        if [[ -d "$artifact/module-policy" ]]; then
+            for marker in KERNEL_NC_LOCKDOWN_INTEGRITY_OK KERNEL_NC_TRUSTED_MODULE_OK                 'KERNEL_NC_MODULE_REJECTED unsigned' 'KERNEL_NC_MODULE_REJECTED foreign'; do
+                grep -aFq "$marker" "$logs/$name.log"
+            done
+        fi
     else
         # A boot manager left waiting without a valid target is bounded by timeout.
         [[ $status == 0 || $status == 124 ]] &&
