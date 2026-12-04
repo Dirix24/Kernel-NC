@@ -6,12 +6,18 @@ on:
     types: [opened, synchronize, reopened]
   workflow_dispatch:
     inputs:
+      secure:
+        description: Compilar y probar el perfil AMD64 con firma obligatoria
+        type: boolean
+        default: false
       endurance:
         description: Ejecutar la prueba AMD64 de dos horas
         type: boolean
         default: false
 permissions:
   contents: read
+env:
+  BUILD_MODE: ${{ ((github.event_name == 'pull_request' && (github.head_ref == 'security/amd64-module-lockdown' || github.head_ref == 'integration/amd64-beta-candidate')) || (github.event_name == 'workflow_dispatch' && inputs.secure)) && 'secure-deb' || 'deb' }}
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -23,7 +29,8 @@ jobs:
       - run: |
           sudo apt-get update
           sudo apt-get install -y build-essential patch bc bison flex rsync kmod libssl-dev libelf-dev dwarves debhelper fakeroot cpio qemu-system-x86 busybox-static e2fsprogs curl gnupg xz-utils
-      - run: scripts/build deb
+      - id: package
+        run: scripts/build "$BUILD_MODE"
       - run: |
           cc -std=c17 -O2 -Wall -Wextra -Werror -static tests/memory.c -o "$KERNEL_NC_MEMORY_PROBE"
       - run: |
@@ -41,12 +48,13 @@ jobs:
           done
           KERNEL_NC_SOAK_SECONDS=180 scripts/smoke "${image[0]}" "$(command -v busybox)" "${packages[0]}"
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && steps.package.outcome == 'success'
         with:
           name: kernel-nc-amd64-universal
           path: |
             build/linux-*/*.deb
             build/linux-*/bzImage
+            build/linux-*/module-policy/*.ko
             build/linux-*/.config
             build/linux-*/SHA256SUMS
             build/linux-*/upstream.sha256
@@ -54,6 +62,13 @@ jobs:
             build/linux-*/*.log
           include-hidden-files: true
           if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        if: failure() && steps.package.outcome == 'failure'
+        with:
+          name: amd64-build-failure
+          path: |
+            build/linux-*/build.log
+            build/linux-*/kconfig.log
   debian-recovery:
     needs: build
     runs-on: ubuntu-24.04
@@ -129,6 +144,9 @@ jobs:
           test "${#images[@]}" -eq 1
           artifact=$(dirname "${images[0]}")
           tests/amd64-efi-signature "$artifact" 2>&1 | tee efi-signature.log
+          if [[ $BUILD_MODE == secure-deb ]]; then
+            test -s "$artifact/module-policy/trusted.ko"
+          fi
           tests/amd64-secure-boot-vm "$artifact" /usr/share/OVMF/OVMF_CODE_4M.secboot.fd \
             /usr/share/OVMF/OVMF_VARS_4M.fd /usr/lib/systemd/boot/efi/linuxx64.efi.stub \
             "$(command -v busybox)" secure-boot-logs
@@ -181,7 +199,7 @@ jobs:
   endurance:
     needs: build
     if: >-
-      (github.event_name == 'pull_request' && github.head_ref == 'validation/amd64-endurance') ||
+      (github.event_name == 'pull_request' && (github.head_ref == 'validation/amd64-endurance' || github.head_ref == 'integration/amd64-beta-candidate')) ||
       (github.event_name == 'workflow_dispatch' && inputs.endurance)
     runs-on: ubuntu-24.04
     timeout-minutes: 150
@@ -202,7 +220,59 @@ jobs:
         if: always()
         with:
           name: amd64-endurance-2h
-          path: artifacts/linux-*/*qemu.log*
+          path: |
+            artifacts/linux-*/.config
+            artifacts/linux-*/SHA256SUMS
+            artifacts/linux-*/*qemu.log*
+          include-hidden-files: true
+          if-no-files-found: warn
+  reproducible-host-tools:
+    needs: build
+    if: github.event_name == 'pull_request' && github.head_ref == 'build/amd64-reproducible-host-tools'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: kernel-nc-amd64-universal
+          path: reference
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential patch bc bison flex rsync kmod libssl-dev libelf-dev dwarves debhelper fakeroot cpio curl gnupg xz-utils
+      - run: scripts/build deb
+      - run: |
+          {
+            git rev-parse HEAD
+            printf 'Runner: %s %s\n' "$ImageOS" "$ImageVersion"
+            gcc --version | sed -n '1p'
+            dpkg --version | sed -n '1p'
+          } > host-tools-reproducibility.log
+          set -o pipefail
+          {
+            shopt -s nullglob
+            original=(reference/linux-*/SHA256SUMS)
+            copy=(build/linux-*/SHA256SUMS)
+            test "${#original[@]}" -eq 1
+            test "${#copy[@]}" -eq 1
+            first=$(dirname "${original[0]}")
+            second=$(dirname "${copy[0]}")
+            (cd "$first" && sha256sum --strict -c SHA256SUMS)
+            (cd "$second" && sha256sum --strict -c SHA256SUMS)
+            diff -u "$first/SHA256SUMS" "$second/SHA256SUMS"
+            while read -r hash file; do
+              cmp "$first/$file" "$second/$file"
+              printf 'Idéntico: %s\n' "$file"
+            done < "$first/SHA256SUMS"
+          } 2>&1 | tee -a host-tools-reproducibility.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: amd64-host-tools-reproducibility
+          path: |
+            host-tools-reproducibility.log
+            build/linux-*/SHA256SUMS
+            build/linux-*/build.log
           if-no-files-found: warn
   upstream-benchmark:
     needs: build

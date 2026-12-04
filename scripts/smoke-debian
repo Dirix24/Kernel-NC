@@ -11,7 +11,7 @@ package=$(realpath "$2")
 firmware=$(realpath "$3")
 [[ -s $disk && -s $firmware && $(dpkg-deb -f "$package" Architecture) == amd64 ]]
 package_name=$(dpkg-deb -f "$package" Package)
-[[ $package_name =~ ^linux-image-6\.12\.[0-9]+-kernel-nc-alpha$ ]]
+[[ $package_name =~ ^linux-image-6\.12\.[0-9]+(-secure)?-kernel-nc-alpha$ ]]
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
