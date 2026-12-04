@@ -1,0 +1,27 @@
+# Matriz de compatibilidad AMD64 Alpha
+
+El [CI del PR #6](https://github.com/Dirix24/Kernel-NC/actions/runs/47155712120) es la referencia virtual. La configuración efectiva detectó que el driver de almacenamiento NVMe estaba desactivado. Alpha 2 solicita `CONFIG_BLK_DEV_NVME=m` y la matriz añade un disco NVMe emulado. El initramfs del sistema que se instale debe incluir el módulo si el disco raíz lo requiere.
+
+| Familia | Evidencia actual | Criterio en hardware físico | Estado |
+| --- | --- | --- | --- |
+| Intel y AMD AMD64 | QEMU con 1, 2 y 4 vCPU como configuraciones objetivo | Arrancar en un Intel y un AMD, comprobar SMP, microcódigo, temperatura y avisos MCE/EDAC | Pendiente físico |
+| SATA AHCI, NVMe y USB | AHCI, xHCI y USB Storage presentes en la configuración; matriz NVMe y ext4 | Arrancar en SATA y NVMe, copiar y releer con hash, comprobar errores de E/S y desconexión USB controlada | Pendiente físico |
+| Ethernet | VirtIO virtual; `e1000e` y `r8169` configurados; `igc` ausente en la base | Inventariar PCI ID, cargar firmware Realtek cuando corresponda y comprobar enlace y transferencia sostenida | Pendiente físico |
+| Wi-Fi y Bluetooth | `iwlwifi` ausente en la base; Debian avisó por `regulatory.db` | Identificar dispositivos y firmware, validar firma de la base regulatoria, asociación y reconexión después de suspensión | Pendiente físico |
+| Gráficos y audio | `i915` y HDA Intel en la base; `amdgpu` ausente | Verificar pantalla, aceleración, audio y retorno de imagen después de suspensión | Pendiente físico |
+| Suspensión y recuperación | S3 con QEMU/Q35 como caso virtual, y recuperación Debian por GRUB | Ejecutar ciclos de suspensión/reanudación en equipos con S3 y s2idle; comprobar almacenamiento, red y vídeo tras cada ciclo | Pendiente físico |
+| Seguridad y UEFI | UEFI OVMF, política BPF y protecciones de memoria comprobadas en CI | Verificar claves de arranque, lockdown, firma de módulos y mitigaciones del procesador. La base carece de firma de módulos y lockdown | Pendiente físico |
+
+Para cada equipo, registrar modelo, revisión UEFI, CPU, dispositivos PCI/USB, versión de firmware, paquete exacto y resultado por fila. `scripts/amd64-inventory` emite un inventario de solo lectura y muestra el estado de Secure Boot si `mokutil` está disponible. Antes de compartirlo, revisar los mensajes de firmware recogidos del kernel. Registrar además el controlador asociado, los fallos observados y los pasos de recuperación bajo el kernel de la distribución.
+
+## Pruebas virtuales de resistencia
+
+| Perfil | CPU | RAM | Almacenamiento y red |
+| --- | --- | --- | --- |
+| `compact` | 1 | 512 MiB | PC con VirtIO legado |
+| `modern` | 2 | 1024 MiB | Q35 con VirtIO moderno y ciclo ACPI S3 |
+| `multicore` | 4 | 2048 MiB | Q35 con NVMe y red VirtIO moderna |
+
+El ensayo ejecuta cuatro cargas simultáneas durante 60 a 14 400 segundos. Cada iteración tiene hasta 90 segundos y cada carga emite progreso por consola. El supervisor del anfitrión corta QEMU ante avisos del kernel, bloqueos RCU o errores de E/S. También limita a 180 segundos el arranque hasta el comienzo de la carga y los intervalos sin avance de cada carga activa. Tras la carga se vuelven a cargar los módulos de disco y red, se verifica el contenido persistido, se recupera conectividad y se comprueba ext4 con `e2fsck -fn` en la imagen de prueba desmontada.
+
+El trabajo `endurance` usa el mismo paquete de CI durante 7200 segundos en el perfil `multicore`. Después de la integración, el flujo también permite solicitarlo mediante la opción manual `endurance`. Las evidencias son el registro de consola y sus contadores por carga. Los ensayos de varias horas en hardware físico siguen pendientes.

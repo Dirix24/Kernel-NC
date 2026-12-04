@@ -12,11 +12,32 @@ if readelf -l "$busybox" | grep 'INTERP' > /dev/null; then
     echo 'Se requiere un BusyBox estático' >&2
     exit 2
 fi
+profile=${KERNEL_NC_VM_PROFILE:-baseline}
+case "$profile" in
+    baseline) machine=pc; memory=1536; cpus=2; virtio=() ;;
+    compact) machine=pc; memory=512; cpus=1; virtio=(,disable-modern=on) ;;
+    modern) machine=q35; memory=1024; cpus=2; virtio=(,disable-legacy=on) ;;
+    multicore) machine=q35; memory=2048; cpus=4; virtio=(,disable-legacy=on) ;;
+    *) echo "Perfil de QEMU desconocido: $profile" >&2; exit 2 ;;
+esac
+disk_module=virtio_blk
+disk_device=/dev/vda
+storage_device="virtio-blk-pci,drive=storage${virtio[0]:-}"
+if [[ $profile == multicore ]]; then
+    disk_module=nvme
+    disk_device=/dev/nvme0n1
+    storage_device=nvme,drive=storage,serial=knc-test
+fi
+suspend=${KERNEL_NC_SUSPEND:-0}
+if [[ $suspend != 0 && ( $suspend != 1 || $# != 3 || $profile == compact || $profile == baseline ) ]]; then
+    echo 'La suspensión requiere el paquete y el perfil modern o multicore' >&2
+    exit 2
+fi
 soak=${KERNEL_NC_SOAK_SECONDS:-0}
 if [[ $soak != 0 ]]; then
-    if [[ ! $soak =~ ^[1-9][0-9]{1,2}$ ]] || (( soak < 60 || soak > 900 )) ||
+    if [[ ! $soak =~ ^[1-9][0-9]{1,4}$ ]] || (( soak < 60 || soak > 14400 )) ||
         [[ $# != 3 || -z ${KERNEL_NC_MEMORY_PROBE:-} ]]; then
-        echo 'La prueba prolongada requiere 60–900 segundos, el paquete y la sonda de memoria' >&2
+        echo 'La prueba prolongada requiere 60–14400 segundos, el paquete y la sonda de memoria' >&2
         exit 2
     fi
 fi
@@ -38,11 +59,12 @@ if (( $# == 3 )); then
     mv "$tmp/package/lib/modules" "$tmp/root/lib/modules"
     truncate -s 64M "$tmp/disk.img"
     mkfs.ext4 -q -F "$tmp/disk.img"
+    printf 'export disk_module=%s disk_device=%s\n' "$disk_module" "$disk_device" > "$tmp/root/disk.conf"
     qemu_devices=(
         -drive "if=none,id=storage,format=raw,file=$tmp/disk.img"
-        -device virtio-blk-pci,drive=storage
+        -device "$storage_device"
         -netdev user,id=network
-        -device virtio-net-pci,netdev=network,romfile=
+        -device "virtio-net-pci,netdev=network,romfile=${virtio[0]:-}"
     )
 fi
 cat > "$tmp/root/init" <<'INIT'
@@ -61,17 +83,35 @@ fi
 /bin/busybox grep -q '^processor' /proc/cpuinfo
 /bin/busybox grep -q '^MemTotal:' /proc/meminfo
 /bin/busybox uname -r | /bin/busybox grep -E '^6\.12\.[0-9]+-kernel-nc-alpha$'
-if [ -d /lib/modules ]; then
-    /bin/busybox modprobe virtio_blk
+load_devices() {
+    /bin/busybox modprobe "$disk_module"
     /bin/busybox modprobe virtio_net
-    /bin/busybox grep -q '^virtio_blk ' /proc/modules
+    /bin/busybox grep -q "^$disk_module " /proc/modules
     /bin/busybox grep -q '^virtio_net ' /proc/modules
+
+    # NVMe discovers namespaces asynchronously and can return from modprobe
+    # before devtmpfs creates the block device.
+    tries=0
+    while [ "$tries" -lt 30 ]; do
+        if [ -b "$disk_device" ] && [ -d /sys/class/net/eth0 ]; then
+            return
+        fi
+        tries=$((tries + 1))
+        /bin/busybox sleep 1
+    done
+    printf 'KERNEL_NC_DEVICE_TIMEOUT module=%s disk=%s interface=eth0\n' "$disk_module" "$disk_device" >&2
+    /bin/busybox dmesg | /bin/busybox tail -n 40 >&2
+    return 1
+}
+if [ -d /lib/modules ]; then
+    . /disk.conf
+    load_devices
     echo KERNEL_NC_MODULES_OK
 
-    /bin/busybox mount -t ext4 /dev/vda /mnt
+    /bin/busybox mount -t ext4 "$disk_device" /mnt
     echo kernel-nc > /mnt/probe
     /bin/busybox umount /mnt
-    /bin/busybox mount -t ext4 -o ro /dev/vda /mnt
+    /bin/busybox mount -t ext4 -o ro "$disk_device" /mnt
     /bin/busybox grep -qx kernel-nc /mnt/probe
     /bin/busybox umount /mnt
     echo KERNEL_NC_STORAGE_OK
@@ -80,15 +120,42 @@ if [ -d /lib/modules ]; then
     /bin/busybox ip link set eth0 up
     /bin/busybox ping -c 3 -W 5 10.0.2.2
     echo KERNEL_NC_NETWORK_OK
+    if [ -f /test-suspend ]; then
+        /bin/busybox sh /bin/suspend
+    fi
 fi
 if [ -f /soak-seconds ]; then
     /bin/busybox sh /bin/soak "$(/bin/busybox cat /soak-seconds)"
+    /bin/busybox ip link set eth0 down
+    /bin/busybox modprobe -r virtio_net
+    /bin/busybox modprobe -r "$disk_module"
+    load_devices
+    /bin/busybox mount -t ext4 -o ro "$disk_device" /mnt
+    /bin/busybox cmp /payload /mnt/soak.bin
+    /bin/busybox umount /mnt
+    /bin/busybox ip addr add 10.0.2.15/24 dev eth0
+    /bin/busybox ip link set eth0 up
+    /bin/busybox ping -q -c 3 -W 5 10.0.2.2
+    echo KERNEL_NC_RELOAD_OK
 fi
 echo KERNEL_NC_BOOT_OK
-/bin/busybox poweroff -f
+if [ -f /test-suspend ]; then
+    # The Q35/SeaBIOS fixture may fail to enter S5 after S3. All test I/O
+    # is complete here; a guest reset exits QEMU through -no-reboot.
+    /bin/busybox reboot -f
+else
+    /bin/busybox poweroff -f
+fi
 INIT
 if [[ -n ${KERNEL_NC_MEMORY_PROBE:-} ]]; then
     install -m 755 "$KERNEL_NC_MEMORY_PROBE" "$tmp/root/bin/memory-probe"
+fi
+qmp=()
+if [[ $suspend == 1 ]]; then
+    cp "$(dirname "$0")/../tests/suspend" "$tmp/root/bin/suspend"
+    touch "$tmp/root/test-suspend"
+    mkfifo "$tmp/qmp.in" "$tmp/qmp.out"
+    qmp=(-chardev "pipe,id=suspend,path=$tmp/qmp" -qmp chardev:suspend)
 fi
 log="$image.qemu.log"
 qemu_timeout=180
@@ -96,19 +163,36 @@ if [[ $soak != 0 ]]; then
     cp "$(dirname "$0")/../tests/soak" "$tmp/root/bin/soak"
     printf '%s\n' "$soak" > "$tmp/root/soak-seconds"
     log="$image.soak-qemu.log"
-    qemu_timeout=$((soak * 3 + 180))
+    qemu_timeout=$((soak + 600))
 fi
 chmod +x "$tmp/root/init"
 (cd "$tmp/root"; find . -print0 | cpio --null -o -H newc --quiet) > "$tmp/initramfs.cpio"
-timeout "${QEMU_TIMEOUT:-$qemu_timeout}" qemu-system-x86_64 -machine accel=tcg -m 1536 -smp 2 \
+printf 'KERNEL_NC_VM profile=%s machine=%s memory_mib=%s vcpus=%s\n' "$profile" "$machine" "$memory" "$cpus" | tee "$log"
+if [[ $suspend == 1 ]]; then
+    timeout 150 python3 "$(dirname "$0")/qmp-resume.py" "$tmp/qmp" > "$log.qmp.log" 2>&1 &
+    resume_pid=$!
+fi
+watchdog=()
+if [[ $soak != 0 ]]; then
+    watchdog=(python3 "$(dirname "$0")/soak-watch.py")
+fi
+"${watchdog[@]}" timeout --foreground --kill-after=15 "${QEMU_TIMEOUT:-$qemu_timeout}" qemu-system-x86_64 -machine "$machine,accel=tcg" -m "$memory" -smp "$cpus" \
     -nodefaults -display none -serial stdio -monitor none -no-reboot \
-    -kernel "$image" -initrd "$tmp/initramfs.cpio" "${qemu_devices[@]}" \
-    -append 'console=ttyS0 rdinit=/init panic=1' | tee "$log"
+    -kernel "$image" -initrd "$tmp/initramfs.cpio" "${qemu_devices[@]}" "${qmp[@]}" \
+    -append 'console=ttyS0 rdinit=/init panic=1' 2>&1 | tee -a "$log"
 grep -Fx KERNEL_NC_BOOT_OK < <(tr -d '\r' < "$log")
+if (( $# == 3 )); then
+    e2fsck -fn "$tmp/disk.img" | tee -a "$log"
+fi
+if [[ $suspend == 1 ]]; then
+    wait "$resume_pid"
+    grep -Fx KERNEL_NC_RESUME_OK < <(tr -d '\r' < "$log")
+fi
 if [[ $soak != 0 ]]; then
     normalized="$tmp/soak.log"
     tr -d '\r' < "$log" > "$normalized"
     grep -Fx KERNEL_NC_SOAK_OK "$normalized"
+    grep -Fx KERNEL_NC_RELOAD_OK "$normalized"
     for workload in cpu memory disk network; do
         awk -v workload="$workload" -v duration="$soak" '
             $1 == "KERNEL_NC_SOAK_WORKER" && $2 == "workload=" workload {
@@ -119,7 +203,7 @@ if [[ $soak != 0 ]]; then
             END { exit passed != 1 }
         ' "$normalized"
     done
-    if grep -Ei 'Kernel panic|BUG:|Oops:|Out of memory:|EXT4-fs error|NETDEV WATCHDOG' "$normalized"; then
-        exit 1
-    fi
+fi
+if grep -Ei 'Kernel panic|BUG:|WARNING: CPU:|Oops:|Out of memory:|Memory cgroup out of memory|soft lockup|hard LOCKUP|blocked for more than|rcu.*(detected stalls|kthread starved)|EXT4-fs error|Buffer I/O error|I/O error, dev|blk_update_request: I/O error|NETDEV WATCHDOG' "$log"; then
+    exit 1
 fi

@@ -1,5 +1,11 @@
 # Historial de cambios
 
+## 0.1.0 Alpha 2 — en validación
+
+- Ensayo AMD64 de dos horas, matriz QEMU y diagnóstico de bloqueos por carga.
+- Controlador NVMe como módulo y ciclo de suspensión y reanudación ACPI S3 en Q35.
+- Inventario de solo lectura y matriz de validación de hardware físico.
+
 ## 0.1.0 Alpha — en preparación
 
 ### Seguridad

@@ -35,7 +35,7 @@ export ARCH=x86_64 LOCALVERSION=-kernel-nc-alpha
 export SOURCE_DATE_EPOCH=1795996800
 export KBUILD_BUILD_TIMESTAMP="$(date -u -d "@$SOURCE_DATE_EPOCH")"
 export KBUILD_BUILD_USER=kernel-nc KBUILD_BUILD_HOST=build KBUILD_BUILD_VERSION=1
-export KDEB_PKGVERSION="$version-0.1.0~alpha1"
+export KDEB_PKGVERSION="$version-0.1.0~alpha2"
 source_dir="$work/$archive"
 kmake=(make -C "$source_dir")
 fragments=(
