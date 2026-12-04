@@ -205,3 +205,21 @@ jobs:
             build/linux-*/signature.status
             build/linux-*/upstream.sha256
           if-no-files-found: warn
+  package-negative:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: kernel-nc-amd64-universal
+          path: artifacts
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y kmod busybox-static
+      - run: |
+          shopt -s nullglob
+          images=(artifacts/linux-*/bzImage)
+          test "${#images[@]}" -eq 1
+          tests/package-negative "$(dirname "${images[0]}")" "$(command -v busybox)"
