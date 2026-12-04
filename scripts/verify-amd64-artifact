@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-2.0-only
+set -euo pipefail
+
+if (( $# != 2 )); then
+    echo "Uso: $0 PERFIL DIRECTORIO_ARTEFACTO" >&2
+    exit 2
+fi
+root=$(cd "$(dirname -- "$0")/.." && pwd)
+artifact=$(realpath -e -- "$2")
+log="$artifact/profile-verification.log"
+
+if ! { git -C "$root" rev-parse HEAD && "$root/scripts/check-amd64-profile" "$1" "$artifact"; } >"$log" 2>&1; then
+    cat "$log" >&2
+    exit 1
+fi
+cat "$log"
+(cd "$artifact" && sha256sum profile-verification.log >> SHA256SUMS)

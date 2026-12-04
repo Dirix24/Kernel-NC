@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: GPL-2.0-only
 set -euo pipefail
 export LC_ALL=C
+umask 077
+script_dir=$(cd "$(dirname -- "$0")" && pwd)
 
 if (( $# < 3 || $# > 4 )); then
     echo "Uso: $0 EQUIPO PAQUETE_DEB DIRECTORIO_NUEVO [RESULTADOS_TSV]" >&2
@@ -11,24 +13,35 @@ id=$1
 package=$2
 output=$3
 expected=e150a252bf5ba3c1ece7cfbf42e21a7b2c6d18f5c0a18735e46a7e77617c02cf
-checks=(uefi secure_boot modules lockdown firmware storage ethernet wifi bluetooth graphics audio thermals suspend recovery_debian)
+checks=(uefi secure_boot modules lockdown firmware nvme sata usb ethernet wifi bluetooth graphics audio thermals suspend recovery_debian)
 declare -A results notes
 for check in "${checks[@]}"; do results[$check]='NO PROBADO'; done
 if (( $# == 4 )); then
-    while IFS=$'\t' read -r check status evidence extra || [[ -n ${check:-} ]]; do
-        if [[ ! $check =~ ^[a-z_]+$ || ! -v "results[$check]" ||
-              ${results[$check]} != 'NO PROBADO' || -z $evidence || -n $extra ||
-              ( $status != APROBADO && $status != FALLO ) ]]; then
-            echo "Fila inválida o duplicada en resultados: $check" >&2
+    [[ -f $4 && ! -L $4 ]] || exit 2
+    input=$(realpath -e -- "$4")
+    cmp -s "$input" <(tr -d '\000' < "$input") || exit 2
+    evidence_dir=$(dirname -- "$input")
+    tab=$'\t'
+    row_pattern="^([a-z_]+)${tab}(APROBADO|FALLO)${tab}([^${tab}]+)$"
+    while IFS= read -r row || [[ -n $row ]]; do
+        if [[ ! $row =~ $row_pattern ]]; then
+            echo 'El TSV de resultados requiere exactamente tres campos.' >&2
+            exit 2
+        fi
+        check=${BASH_REMATCH[1]}
+        status=${BASH_REMATCH[2]}
+        evidence=${BASH_REMATCH[3]}
+        if [[ ! -v "results[$check]" || ${results[$check]} != 'NO PROBADO' ]] ||
+           ! evidence_hash=$("$script_dir/hash-lab-evidence" "$evidence_dir" "$evidence"); then
+            echo "Comprobación inválida, duplicada o sin registro local: $check" >&2
             exit 2
         fi
         results[$check]=$status
-        notes[$check]=$evidence
-    done < "$4"
+        notes[$check]="SHA-256 $evidence_hash"
+    done < "$input"
 fi
 
 [[ $id =~ ^[A-Za-z0-9._-]+$ && -f $package ]] || exit 2
-umask 077
 mkdir -- "$output"
 digest=$(sha256sum < "$package")
 digest=${digest%% *}
@@ -50,10 +63,12 @@ fi
         printf '%s\t%s\t%s\n' "$check" "${results[$check]}" "${notes[$check]:-}"
     done
 } > "$output/resultados.tsv"
-if ! "$(dirname -- "$0")/amd64-inventory" > "$output/inventario.txt" 2>&1; then
+if ! "$script_dir/amd64-inventory" --redacted > "$output/inventario.txt" 2>/dev/null; then
     echo 'Inventario incompleto' >> "$output/inventario.txt"
 fi
 {
+    echo 'Modo de suspensión anunciado por el kernel'
+    if [[ -r /sys/power/mem_sleep ]]; then cat /sys/power/mem_sleep; fi
     echo 'Módulos del kernel observado'
     if [[ -r /proc/modules ]]; then awk '{ print $1 }' /proc/modules; fi
     echo 'Temperaturas expuestas por hwmon (miligrados Celsius)'
@@ -62,13 +77,14 @@ fi
         read -r value < "$attr" || continue
         printf '%s %s\n' "$attr" "$value"
     done
-    echo 'Interfaces (estado y velocidad, sin IP ni MAC)'
+    echo 'Interfaces (índice, estado y velocidad)'
     for attr in /sys/class/net/*/operstate; do
         read -r state < "$attr" || continue
         dev=${attr%/*}
+        read -r index < "$dev/ifindex" || continue
         speed=desconocida
         if read -r measured 2>/dev/null < "$dev/speed"; then speed=$measured; fi
-        printf '%s %s %s\n' "${dev##*/}" "$state" "$speed"
+        printf '%s %s %s\n' "$index" "$state" "$speed"
     done
 } > "$output/observaciones.txt"
 printf '%s\n' "$output/resultados.tsv"
