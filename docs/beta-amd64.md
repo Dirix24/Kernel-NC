@@ -13,6 +13,20 @@ La decisión de publicar una Beta se toma sobre un commit y un paquete identific
 
 El aviso RCU observado en QEMU TCG y los reensayos están registrados en la [guía de pruebas físicas](pruebas-fisicas-amd64.md). Conservar los registros y comparar los ensayos de la Beta con ese caso. Una prueba satisfactoria en VM cubre el perfil virtual utilizado.
 
+## Matriz de aceptación del candidato
+
+Commit de Alpha 3 integrado: `a73136119178428e31c30b54164472bb495aa223`. Los PR #11, #12 y #13 se integraron con el árbol combinado verificado. Los resultados de la rama del perfil seguro se registran aparte de los del paquete Alpha 3.
+
+| Comprobación | Estado | Evidencia |
+| --- | --- | --- |
+| Fuente, Kconfig y dependencias de Alpha 3 | Pendiente | [CI del commit integrado](https://github.com/Dirix24/Kernel-NC/actions/runs/47307836218). |
+| Arranque virtual, UEFI Live y recuperación Debian | Pendiente | [CI del commit integrado](https://github.com/Dirix24/Kernel-NC/actions/runs/47307836218). |
+| Paquete corrupto, erróneo o con módulo ausente y UKI de confianza o ajena | Pendiente | [Trabajos sobre el artefacto común del commit integrado](https://github.com/Dirix24/Kernel-NC/actions/runs/47307836218). |
+| Segunda compilación del mismo commit, comparación binaria | Pendiente | Trabajo `reproducibility` en la rama `validation/amd64-alpha3-evidence`. Se compara con el artefacto de main y se registran las diferencias de archivo o metadatos. |
+| Dos horas en NVMe con CPU, memoria, E/S y red | Pendiente | Trabajo `endurance-reference` sobre el artefacto original de main. Conserva configuración, hashes, serie, versión de QEMU y métricas de los cuatro trabajos. El detector RCU permanece activo. |
+| Lockdown, módulos y compatibilidad del perfil seguro | Pendiente | [PR #14](https://github.com/Dirix24/Kernel-NC/pull/14). |
+| Equipos Intel y AMD, firmware y recuperación con Secure Boot | Bloqueado | Faltan equipos de prueba con la cadena de arranque autorizada y resultados físicos. [Procedimiento e inventario de solo lectura](pruebas-fisicas-amd64.md). |
+
 ## Firma EFI con certificado de prueba
 
 Descarga el artefacto `kernel-nc-amd64-universal` de la ejecución que se va a certificar y comprueba su procedencia en GitHub Actions. El manifiesto comprueba la integridad del archivo, por lo que debe proceder de la misma ejecución de confianza. Con `sbsigntool` instalado, proporciona una clave privada y un certificado PEM gestionados por el operador. Conserva la clave fuera del repositorio y de los artefactos.

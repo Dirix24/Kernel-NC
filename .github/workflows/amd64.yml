@@ -20,6 +20,9 @@ jobs:
       KERNEL_NC_MEMORY_PROBE: build/memory-probe
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Rebuild the exact original main commit in the dedicated validation PR.
+          ref: ${{ github.event_name == 'pull_request' && github.head_ref == 'validation/amd64-alpha3-evidence' && github.event.pull_request.base.sha || github.sha }}
       - run: |
           sudo apt-get update
           sudo apt-get install -y build-essential patch bc bison flex rsync kmod libssl-dev libelf-dev dwarves debhelper fakeroot cpio qemu-system-x86 busybox-static e2fsprogs curl gnupg xz-utils
@@ -254,3 +257,101 @@ jobs:
           images=(artifacts/linux-*/bzImage)
           test "${#images[@]}" -eq 1
           tests/package-negative "$(dirname "${images[0]}")" "$(command -v busybox)"
+  alpha3-reference:
+    if: github.event_name == 'pull_request' && github.head_ref == 'validation/amd64-alpha3-evidence'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      run_id: ${{ steps.original.outputs.run_id }}
+    steps:
+      - id: original
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ORIGINAL_COMMIT: ${{ github.event.pull_request.base.sha }}
+        run: |
+          for attempt in {1..34}; do
+            run_id=$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/amd64.yml/runs" \
+              -f event=push -f branch=main -f head_sha="$ORIGINAL_COMMIT" \
+              --jq '.workflow_runs | map(select(.conclusion == "success")) | first | .id // empty')
+            if [[ -n $run_id ]]; then
+              printf 'run_id=%s\n' "$run_id" >> "$GITHUB_OUTPUT"
+              printf 'Commit: %s\nEjecución base: %s\n' "$ORIGINAL_COMMIT" "$run_id"
+              exit 0
+            fi
+            sleep 30
+          done
+          echo "No hay una ejecución exitosa de main para $ORIGINAL_COMMIT" >&2
+          exit 1
+  reproducibility:
+    needs: [build, alpha3-reference]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          printf 'Commit: %s\nEjecución base: %s\n' "$ORIGINAL_COMMIT" "$ORIGINAL_RUN" > reproducibility.log
+        env:
+          ORIGINAL_COMMIT: ${{ github.event.pull_request.base.sha }}
+          ORIGINAL_RUN: ${{ needs.alpha3-reference.outputs.run_id }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: kernel-nc-amd64-universal
+          path: original
+          run-id: ${{ needs.alpha3-reference.outputs.run_id }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: kernel-nc-amd64-universal
+          path: rebuilt
+      - run: |
+          set -o pipefail
+          shopt -s nullglob
+          old=(original/linux-*/bzImage)
+          new=(rebuilt/linux-*/bzImage)
+          test "${#old[@]}" -eq 1
+          test "${#new[@]}" -eq 1
+          scripts/compare-amd64-builds "$(dirname "${old[0]}")" "$(dirname "${new[0]}")" 2>&1 | tee -a reproducibility.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: amd64-reproducibility
+          path: reproducibility.log
+          if-no-files-found: warn
+  endurance-reference:
+    needs: alpha3-reference
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: kernel-nc-amd64-universal
+          path: artifacts
+          run-id: ${{ needs.alpha3-reference.outputs.run_id }}
+          github-token: ${{ github.token }}
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential qemu-system-x86 busybox-static cpio kmod e2fsprogs
+      - run: scripts/check-amd64
+        env:
+          KERNEL_NC_VM_PROFILE: multicore
+          KERNEL_NC_SOAK_SECONDS: 7200
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: amd64-alpha3-endurance
+          path: |
+            artifacts/linux-*/.config
+            artifacts/linux-*/SHA256SUMS
+            artifacts/linux-*/*qemu.log*
+          include-hidden-files: true
+          if-no-files-found: warn

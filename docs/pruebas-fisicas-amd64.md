@@ -24,3 +24,11 @@ Detener el ensayo ante corrupción, pérdida persistente de enlace, calentamient
 Una ejecución local con QEMU TCG y 4 vCPU registró `rcu_preempt detected stalls` antes de iniciar el espacio de usuario. También informó que un temporizador no había despertado la tarea RCU. La ejecución coincidió con otra VM de carga en el mismo anfitrión. La contención es una hipótesis. El registro no permite identificar la causa de forma concluyente.
 
 El [ensayo NVMe de dos horas en CI](https://github.com/Dirix24/Kernel-NC/actions/runs/47166042903/job/144476037679) completó el perfil de 4 vCPU y 2048 MiB con la detección RCU activa. Para reproducir la incidencia, conservar tanto la salida serial como la versión de QEMU, perfil, carga del anfitrión y configuración del kernel. Repetir primero con una sola VM y después con carga controlada en el anfitrión.
+
+## Preparación de la sesión física
+
+1. Reservar un equipo Intel y otro AMD dedicados a pruebas. Guardar una copia de seguridad y preparar un medio Debian de recuperación ya verificado. Confirmar que el kernel Debian anterior arranca desde su entrada y registrar su versión antes de probar Kernel-NC.
+2. Desde Debian, obtener el inventario de solo lectura y auditar el paquete sin instalarlo. Anotar solo identificadores de hardware pertinentes y retirar números de serie y direcciones de red de los registros compartidos.
+3. Probar primero el candidato desde un medio externo dedicado. Conservar UEFI Secure Boot y su configuración actual. Si la clave del candidato no pertenece al conjunto de confianza del laboratorio, seguir con los ensayos virtuales y marcar el ensayo físico como bloqueado hasta disponer de una cadena autorizada.
+4. Si el operador decide probar una instalación en el equipo dedicado, confirmar el hash y que el paquete usa una identidad diferente de Debian. Arrancar de forma manual, usar solo volúmenes reservados para pruebas de escritura y volver al kernel Debian desde el menú antes de retirar el paquete experimental.
+5. Conservar manifiesto, configuración, registros de arranque y suspensión y las versiones de firmware con la [matriz de compatibilidad](compatibilidad-amd64.md). Si falla el arranque, seleccionar Debian desde el menú o usar el medio de recuperación, y recoger las evidencias disponibles antes de reintentar.
