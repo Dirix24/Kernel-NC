@@ -167,3 +167,35 @@ jobs:
           name: amd64-endurance-2h
           path: artifacts/linux-*/*qemu.log*
           if-no-files-found: warn
+  upstream-benchmark:
+    needs: build
+    if: github.event_name == 'pull_request' && github.head_ref == 'bench/amd64-upstream'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: kernel-nc-amd64-universal
+          path: artifacts
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential bc bison flex cpio libssl-dev libelf-dev dwarves qemu-system-x86 busybox-static curl gnupg xz-utils
+      - run: scripts/build upstream
+      - run: |
+          shopt -s nullglob
+          upstream=(build/linux-*/bzImage)
+          candidate=(artifacts/linux-*/bzImage)
+          test "${#upstream[@]}" -eq 1
+          test "${#candidate[@]}" -eq 1
+          scripts/bench-amd64 "$(dirname "${upstream[0]}")" "$(dirname "${candidate[0]}")" "$(command -v busybox)" build/amd64-benchmark
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: amd64-upstream-comparison
+          path: |
+            build/amd64-benchmark/
+            build/linux-*/build.log
+            build/linux-*/signature.status
+            build/linux-*/upstream.sha256
+          if-no-files-found: warn

@@ -5,7 +5,7 @@ export LC_ALL=C TZ=UTC
 cd "$(dirname "$0")/.."
 root=$PWD
 mode=${1:-deb}
-case "$mode" in verify|image|deb) ;; *) echo 'Uso: scripts/build [verify|image|deb]' >&2; exit 2 ;; esac
+case "$mode" in verify|image|deb|upstream) ;; *) echo 'Uso: scripts/build [verify|image|deb|upstream]' >&2; exit 2 ;; esac
 version=$(<upstream/version)
 [[ $version =~ ^6\.12\.[0-9]+$ ]]
 fingerprint=647F28654894E3BD457199BE38DBBDC86092693E
@@ -48,26 +48,34 @@ fragments=(
     architectures/amd64/hardening.config
     profiles/universal.config
 )
+if [[ $mode == upstream ]]; then
+    export LOCALVERSION=
+fi
 "${kmake[@]}" x86_64_defconfig
-"$source_dir/scripts/kconfig/merge_config.sh" -m -O "$source_dir" \
-    "$source_dir/.config" "${fragments[@]}"
-"$source_dir/scripts/config" --file "$source_dir/.config" --disable LOCALVERSION_AUTO --set-str LOCALVERSION ""
-"${kmake[@]}" olddefconfig
-for fragment in "${fragments[@]}"; do
-    printf '[%s]\n' "$fragment"
-    while IFS= read -r setting; do
-        [[ $setting == CONFIG_* ]] || continue
-        if ! grep -Fxq "$setting" "$source_dir/.config"; then
-            printf '%s: Kconfig no conservó %s\n' "$fragment" "$setting" >&2
-            exit 1
-        fi
-        printf '%s\n' "$setting"
-    done < "$fragment"
-done > "$work/kconfig.log"
-cat "$work/kconfig.log"
+if [[ $mode != upstream ]]; then
+    "$source_dir/scripts/kconfig/merge_config.sh" -m -O "$source_dir" \
+        "$source_dir/.config" "${fragments[@]}"
+    "$source_dir/scripts/config" --file "$source_dir/.config" --disable LOCALVERSION_AUTO --set-str LOCALVERSION ""
+    "${kmake[@]}" olddefconfig
+    for fragment in "${fragments[@]}"; do
+        printf '[%s]\n' "$fragment"
+        while IFS= read -r setting; do
+            [[ $setting == CONFIG_* ]] || continue
+            if ! grep -Fxq "$setting" "$source_dir/.config"; then
+                printf '%s: Kconfig no conservó %s\n' "$fragment" "$setting" >&2
+                exit 1
+            fi
+            printf '%s\n' "$setting"
+        done < "$fragment"
+    done > "$work/kconfig.log"
+    cat "$work/kconfig.log"
+fi
 jobs=${JOBS:-$(nproc)}
-target=bindeb-pkg
-[[ $mode != image ]] || target=all
+case "$mode" in
+    deb) target=bindeb-pkg ;;
+    image) target=all ;;
+    upstream) target=bzImage ;;
+esac
 "${kmake[@]}" -j "$jobs" "$target"
 if [[ $mode == deb ]]; then
     changelog_timestamp=$(dpkg-parsechangelog --file="$source_dir/debian/changelog" -S Timestamp)
