@@ -65,10 +65,12 @@ jobs:
           images=(build/linux-*/bzImage)
           test "${#images[@]}" -eq 1
           artifact=$(dirname "${images[0]}")
-          {
-            git rev-parse HEAD
-            scripts/check-amd64-profile "$BUILD_MODE" "$artifact"
-          } 2>&1 | tee "$artifact/profile-verification.log"
+          log="$artifact/profile-verification.log"
+          if ! { git rev-parse HEAD && scripts/check-amd64-profile "$BUILD_MODE" "$artifact"; } >"$log" 2>&1; then
+            cat "$log" >&2
+            exit 1
+          fi
+          cat "$log"
           (cd "$artifact" && sha256sum profile-verification.log >> SHA256SUMS)
       - run: |
           cc -std=c17 -O2 -Wall -Wextra -Werror -static tests/memory.c -o "$KERNEL_NC_MEMORY_PROBE"
