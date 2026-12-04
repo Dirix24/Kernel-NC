@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-only
 set -euo pipefail
 export LC_ALL=C
+shopt -s nullglob
 
 printf 'Kernel: %s\n' "$(uname -r)"
 printf 'Arquitectura: %s\n' "$(uname -m)"
@@ -24,7 +25,7 @@ fi
 printf '\nCPU y memoria\n'
 lscpu | awk -F: '$1 ~ /^(Architecture|Vendor ID|Model name|CPU\(s\))$/'
 free -m
-for tool in lspci lsusb mokutil; do
+for tool in lspci mokutil; do
     if ! command -v "$tool" >/dev/null; then
         printf '%s: no disponible\n' "$tool"
         continue
@@ -32,14 +33,37 @@ for tool in lspci lsusb mokutil; do
     printf '\n%s\n' "$tool"
     case "$tool" in
         lspci) lspci -nnk || echo "No se pudo consultar PCI." ;;
-        lsusb) lsusb || echo "No se pudo consultar USB." ;;
         mokutil) mokutil --sb-state || true ;;
     esac
 done
+printf '\nUSB\n'
+if ! command -v lsusb >/dev/null || ! lsusb 2>/dev/null; then
+    echo 'Inventario USB desde sysfs'
+    reported=0
+    for attr in /sys/bus/usb/devices/*/idVendor; do
+        vendor=$(cat "$attr" 2>/dev/null) || continue
+        product=$(cat "${attr%/*}/idProduct" 2>/dev/null) || continue
+        printf '%s:%s\n' "$vendor" "$product"
+        reported=1
+    done
+    if (( reported == 0 )); then
+        echo 'Identificadores USB no accesibles.'
+    fi
+fi
+
+printf '\nPolítica de seguridad del kernel\n'
+for attribute in /sys/kernel/security/lockdown /sys/module/module/parameters/sig_enforce; do
+    printf '%s: ' "${attribute##*/}"
+    if [[ -r $attribute ]]; then
+        cat "$attribute"
+    else
+        echo 'no expuesto al proceso'
+    fi
+done
+
 printf '\nDiscos\n'
 lsblk -o NAME,TRAN,ROTA,TYPE,SIZE
 printf '\nMitigaciones de CPU\n'
-shopt -s nullglob
 for entry in /sys/devices/system/cpu/vulnerabilities/*; do
     printf '%s: ' "${entry##*/}"
     cat "$entry"

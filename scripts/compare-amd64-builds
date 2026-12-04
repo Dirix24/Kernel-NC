@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-2.0-only
+set -euo pipefail
+
+if [[ $# != 2 ]]; then
+    echo "Uso: $0 ARTEFACTO_REFERENCIA ARTEFACTO_RECOMPILADO" >&2
+    exit 2
+fi
+before=$(realpath -- "$1")
+after=$(realpath -- "$2")
+(cd "$before" && sha256sum --strict -c SHA256SUMS)
+(cd "$after" && sha256sum --strict -c SHA256SUMS)
+work=$(mktemp -d)
+trap 'rm -rf -- "$work"' EXIT
+
+verdict=0
+old_list="$work/before"
+new_list="$work/after"
+(cd "$before" && printf '%s\n' *.deb | LC_ALL=C sort) >"$old_list"
+(cd "$after" && printf '%s\n' *.deb | LC_ALL=C sort) >"$new_list"
+diff -u "$old_list" "$new_list" || verdict=1
+
+while IFS= read -r name; do
+    if [[ ! -f "$after/$name" ]]; then
+        printf 'Falta en la segunda compilación: %s\n' "$name"
+        verdict=1
+        continue
+    fi
+    if cmp -s -- "$before/$name" "$after/$name"; then
+        printf 'Idéntico: %s\n' "$name"
+        continue
+    fi
+    verdict=1
+    printf 'Diferencia: %s\n' "$name"
+    sha256sum -- "$before/$name" "$after/$name"
+    if [[ $name == *.deb ]]; then
+        mkdir "$work/old" "$work/new"
+        dpkg-deb --raw-extract "$before/$name" "$work/old"
+        dpkg-deb --raw-extract "$after/$name" "$work/new"
+        diff -qr --no-dereference "$work/old" "$work/new" || test "$?" -eq 1
+        dpkg-deb -c "$before/$name" >"$work/old-metadata"
+        dpkg-deb -c "$after/$name" >"$work/new-metadata"
+        diff -u "$work/old-metadata" "$work/new-metadata" || test "$?" -eq 1
+        rm -rf -- "$work/old" "$work/new"
+    fi
+done < <(printf '%s\n' .config bzImage && cat "$old_list")
+
+exit "$verdict"

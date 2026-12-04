@@ -6,8 +6,21 @@ on:
     types: [opened, synchronize, reopened]
   workflow_dispatch:
     inputs:
+      profile:
+        description: Perfil de la compilación manual
+        type: choice
+        options: [repository, secure-deb, deb]
+        default: repository
       endurance:
         description: Ejecutar la prueba AMD64 de dos horas
+        type: boolean
+        default: false
+      reproduce:
+        description: Comparar dos compilaciones estándar (perfil deb)
+        type: boolean
+        default: false
+      benchmark:
+        description: Ejecutar la comparación upstream
         type: boolean
         default: false
 permissions:
@@ -16,14 +29,47 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
+    outputs:
+      profile: ${{ steps.profile.outputs.mode }}
+      artifact: ${{ steps.profile.outputs.artifact }}
     env:
       KERNEL_NC_MEMORY_PROBE: build/memory-probe
     steps:
       - uses: actions/checkout@v4
+      - id: profile
+        env:
+          REQUESTED_PROFILE: ${{ inputs.profile }}
+        run: |
+          mode=$(<profiles/amd64-ci)
+          if [[ $GITHUB_EVENT_NAME == workflow_dispatch && $REQUESTED_PROFILE != repository ]]; then
+            mode=$REQUESTED_PROFILE
+          fi
+          case "$mode" in
+            secure-deb|deb) ;;
+            *) echo "Perfil AMD64 inválido" >&2; exit 1 ;;
+          esac
+          printf 'mode=%s\nartifact=kernel-nc-amd64-%s\n' "$mode" "$mode" >> "$GITHUB_OUTPUT"
       - run: |
           sudo apt-get update
           sudo apt-get install -y build-essential patch bc bison flex rsync kmod libssl-dev libelf-dev dwarves debhelper fakeroot cpio qemu-system-x86 busybox-static e2fsprogs curl gnupg xz-utils
-      - run: scripts/build deb
+      - id: package
+        env:
+          BUILD_MODE: ${{ steps.profile.outputs.mode }}
+        run: scripts/build "$BUILD_MODE"
+      - id: verified-profile
+        name: Verificar identidad y política del paquete
+        env:
+          BUILD_MODE: ${{ steps.profile.outputs.mode }}
+        run: |
+          shopt -s nullglob
+          images=(build/linux-*/bzImage)
+          test "${#images[@]}" -eq 1
+          artifact=$(dirname "${images[0]}")
+          {
+            git rev-parse HEAD
+            scripts/check-amd64-profile "$BUILD_MODE" "$artifact"
+          } 2>&1 | tee "$artifact/profile-verification.log"
+          (cd "$artifact" && sha256sum profile-verification.log >> SHA256SUMS)
       - run: |
           cc -std=c17 -O2 -Wall -Wextra -Werror -static tests/memory.c -o "$KERNEL_NC_MEMORY_PROBE"
       - run: |
@@ -41,12 +87,13 @@ jobs:
           done
           KERNEL_NC_SOAK_SECONDS=180 scripts/smoke "${image[0]}" "$(command -v busybox)" "${packages[0]}"
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && steps.verified-profile.outcome == 'success'
         with:
-          name: kernel-nc-amd64-universal
+          name: ${{ steps.profile.outputs.artifact }}
           path: |
             build/linux-*/*.deb
             build/linux-*/bzImage
+            build/linux-*/module-policy/*.ko
             build/linux-*/.config
             build/linux-*/SHA256SUMS
             build/linux-*/upstream.sha256
@@ -54,6 +101,14 @@ jobs:
             build/linux-*/*.log
           include-hidden-files: true
           if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        if: failure() && steps.verified-profile.outcome != 'success'
+        with:
+          name: amd64-build-failure
+          path: |
+            build/linux-*/build.log
+            build/linux-*/kconfig.log
+            build/linux-*/profile-verification.log
   debian-recovery:
     needs: build
     runs-on: ubuntu-24.04
@@ -62,7 +117,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: kernel-nc-amd64-universal
+          name: ${{ needs.build.outputs.artifact }}
           path: artifacts
       - run: |
           sudo apt-get update
@@ -92,7 +147,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: kernel-nc-amd64-universal
+          name: ${{ needs.build.outputs.artifact }}
           path: artifacts
       - run: |
           sudo apt-get update
@@ -117,25 +172,29 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: kernel-nc-amd64-universal
+          name: ${{ needs.build.outputs.artifact }}
           path: artifacts
       - run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends sbsigntool systemd-ukify systemd-boot-efi python3-virt-firmware qemu-system-x86 ovmf busybox-static cpio mtools
-      - run: |
+          sudo apt-get install -y --no-install-recommends kmod sbsigntool systemd-ukify systemd-boot-efi python3-virt-firmware qemu-system-x86 ovmf busybox-static cpio mtools
+      - name: Validar UKI y política esperada
+        env:
+          BUILD_MODE: ${{ needs.build.outputs.profile }}
+        run: |
           set -o pipefail
           shopt -s nullglob
           images=(artifacts/linux-*/bzImage)
           test "${#images[@]}" -eq 1
           artifact=$(dirname "${images[0]}")
-          tests/amd64-efi-signature "$artifact" 2>&1 | tee efi-signature.log
+          scripts/check-amd64-profile "$BUILD_MODE" "$artifact" 2>&1 | tee efi-signature.log
+          tests/amd64-efi-signature "$artifact" 2>&1 | tee -a efi-signature.log
           tests/amd64-secure-boot-vm "$artifact" /usr/share/OVMF/OVMF_CODE_4M.secboot.fd \
             /usr/share/OVMF/OVMF_VARS_4M.fd /usr/lib/systemd/boot/efi/linuxx64.efi.stub \
             "$(command -v busybox)" secure-boot-logs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: amd64-efi-signature
+          name: amd64-efi-signature-${{ needs.build.outputs.profile }}
           path: |
             efi-signature.log
             secure-boot-logs/*.log
@@ -162,7 +221,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: kernel-nc-amd64-universal
+          name: ${{ needs.build.outputs.artifact }}
           path: artifacts
       - run: |
           sudo apt-get update
@@ -180,16 +239,14 @@ jobs:
           if-no-files-found: warn
   endurance:
     needs: build
-    if: >-
-      (github.event_name == 'pull_request' && github.head_ref == 'validation/amd64-endurance') ||
-      (github.event_name == 'workflow_dispatch' && inputs.endurance)
+    if: github.event_name == 'workflow_dispatch' && inputs.endurance
     runs-on: ubuntu-24.04
     timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: kernel-nc-amd64-universal
+          name: ${{ needs.build.outputs.artifact }}
           path: artifacts
       - run: |
           sudo apt-get update
@@ -202,18 +259,75 @@ jobs:
         if: always()
         with:
           name: amd64-endurance-2h
-          path: artifacts/linux-*/*qemu.log*
+          path: |
+            artifacts/linux-*/.config
+            artifacts/linux-*/SHA256SUMS
+            artifacts/linux-*/*qemu.log*
+          include-hidden-files: true
           if-no-files-found: warn
-  upstream-benchmark:
+  reproducible-host-tools:
     needs: build
-    if: github.event_name == 'pull_request' && github.head_ref == 'bench/amd64-upstream'
+    if: github.event_name == 'workflow_dispatch' && inputs.reproduce
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: kernel-nc-amd64-universal
+          name: ${{ needs.build.outputs.artifact }}
+          path: reference
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential patch bc bison flex rsync kmod libssl-dev libelf-dev dwarves debhelper fakeroot cpio curl gnupg xz-utils
+      - run: test "$PROFILE" = deb
+        env:
+          PROFILE: ${{ needs.build.outputs.profile }}
+      - run: scripts/build deb
+      - run: |
+          {
+            git rev-parse HEAD
+            printf 'Runner: %s %s\n' "$ImageOS" "$ImageVersion"
+            gcc --version | sed -n '1p'
+            dpkg --version | sed -n '1p'
+          } > host-tools-reproducibility.log
+          set -o pipefail
+          {
+            shopt -s nullglob
+            original=(reference/linux-*/SHA256SUMS)
+            copy=(build/linux-*/SHA256SUMS)
+            test "${#original[@]}" -eq 1
+            test "${#copy[@]}" -eq 1
+            first=$(dirname "${original[0]}")
+            second=$(dirname "${copy[0]}")
+            (cd "$first" && sha256sum --strict -c SHA256SUMS)
+            (cd "$second" && sha256sum --strict -c SHA256SUMS)
+            # CI provenance is per run, so compare only the build products.
+            grep -v '  profile-verification.log$' "$first/SHA256SUMS" > reference-build.sha256
+            diff -u reference-build.sha256 "$second/SHA256SUMS"
+            while read -r hash file; do
+              cmp "$first/$file" "$second/$file"
+              printf 'Idéntico: %s\n' "$file"
+            done < reference-build.sha256
+          } 2>&1 | tee -a host-tools-reproducibility.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: amd64-host-tools-reproducibility
+          path: |
+            host-tools-reproducibility.log
+            build/linux-*/SHA256SUMS
+            build/linux-*/build.log
+          if-no-files-found: warn
+  upstream-benchmark:
+    needs: build
+    if: github.event_name == 'workflow_dispatch' && inputs.benchmark
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ needs.build.outputs.artifact }}
           path: artifacts
       - run: |
           sudo apt-get update
@@ -244,7 +358,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: kernel-nc-amd64-universal
+          name: ${{ needs.build.outputs.artifact }}
           path: artifacts
       - run: |
           sudo apt-get update

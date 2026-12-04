@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-2.0-only
+set -euo pipefail
+
+if (( $# != 2 )); then
+    echo "Uso: $0 deb|secure-deb DIRECTORIO_ARTEFACTO" >&2
+    exit 2
+fi
+profile=$1
+artifact=$(realpath -- "$2")
+case "$profile" in
+    deb) tag=-kernel-nc-alpha ;;
+    secure-deb) tag=-secure-kernel-nc-alpha ;;
+    *) echo "Perfil AMD64 inválido: $profile" >&2; exit 2 ;;
+esac
+shopt -s nullglob
+packages=("$artifact"/linux-image-*.deb)
+(( ${#packages[@]} == 1 ))
+package=${packages[0]}
+name=$(dpkg-deb -f "$package" Package)
+release=${name#linux-image-}
+expected=$(<"$(dirname -- "$0")/../upstream/version")$tag
+if [[ $name != "linux-image-$expected" || $(dpkg-deb -f "$package" Architecture) != amd64 ]]; then
+    printf 'Perfil %s: se esperaba linux-image-%s amd64, se recibió %s\n' "$profile" "$expected" "$name" >&2
+    exit 1
+fi
+
+(cd "$artifact" && sha256sum --strict -c SHA256SUMS)
+root=$(mktemp -d)
+trap 'rm -rf -- "$root"' EXIT
+dpkg-deb -x "$package" "$root"
+cmp "$artifact/.config" "$root/boot/config-$release"
+cmp "$artifact/bzImage" "$root/boot/vmlinuz-$release"
+trees=("$root"/lib/modules/*)
+[[ ${#trees[@]} == 1 && ${trees[0]} == "$root/lib/modules/$release" ]]
+
+if [[ $profile == secure-deb ]]; then
+    while IFS= read -r setting; do
+        [[ $setting == CONFIG_* ]] || continue
+        if ! grep -Fx "$setting" "$artifact/.config"; then
+            echo "Falta el requisito seguro: $setting" >&2
+            exit 1
+        fi
+    done < "$(dirname -- "$0")/../architectures/amd64/secure.config"
+    for fixture in trusted unsigned foreign; do
+        test -s "$artifact/module-policy/$fixture.ko"
+    done
+    find "${trees[0]}" -type f -name '*.ko*' -print0 >"$root/module-list"
+    count=0
+    while IFS= read -r -d '' module; do
+        if [[ $(modinfo -F sig_hashalgo "$module") != sha256 ||
+              -z $(modinfo -F signer "$module") ||
+              $(modinfo -F vermagic "$module") != "$release "* ]]; then
+            printf 'Firma o identidad de módulo inválida: %s\n' "${module##*/}" >&2
+            exit 1
+        fi
+        count=$((count + 1))
+    done <"$root/module-list"
+    (( count > 0 ))
+    printf 'Módulos empaquetados con firma SHA-256: %s\n' "$count"
+else
+    test ! -e "$artifact/module-policy"
+fi
+printf 'Perfil: %s\nRelease: %s\n' "$profile" "$release"
+(cd "$artifact" && sha256sum -- "${package##*/}" bzImage)
