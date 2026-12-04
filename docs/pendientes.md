@@ -27,3 +27,5 @@ La [guía de pruebas físicas AMD64](pruebas-fisicas-amd64.md) incluye inventari
 | 4 | Preparar medios distribuibles | Validar la integración de firmware, Secure Boot y actualización y recuperación en el sistema que consumirá el kernel. |
 
 Las comprobaciones de QEMU cubren el perfil AMD64 Universal y el hardware virtual de la prueba. Kernel-NC se mantiene en Alpha.
+
+Los [criterios para Beta AMD64](beta-amd64.md) incluyen trazabilidad del paquete, resistencia, firma EFI y validación física.
