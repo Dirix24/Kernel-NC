@@ -30,3 +30,5 @@ La matriz de [pruebas funcionales del PR #39](https://github.com/Dirix24/Kernel-
 - LoongArch64, SHA-256 del ZIP `75eacaca9fc386dd7a8bf0d2e546095d8b4aafd65e256514b19eb46ea98d8649`. El firmware de la prueba usa el SHA-256 `572759adf3285d5c9583ea294dd78786bbaca0a2347d56d08e5a028954fee2cd`.
 
 [Compilación y arranque POWER y LoongArch64](https://github.com/Dirix24/Kernel-NC/actions/runs/47537615767) y [CI funcional del mismo artefacto](https://github.com/Dirix24/Kernel-NC/actions/runs/47539888851).
+
+Las seis imágenes experimentales superaron una prueba adicional de dos procesos fijados a vCPU distintas y comprobación de cálculo determinista. Las imágenes y sus SHA-256 se conservaron. [CI ARM64, RISC-V, x86 y ARM32](https://github.com/Dirix24/Kernel-NC/actions/runs/47545060866) · [CI POWER y LoongArch64](https://github.com/Dirix24/Kernel-NC/actions/runs/47545060878).

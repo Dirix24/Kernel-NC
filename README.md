@@ -53,3 +53,5 @@ Los scripts y configuraciones de Kernel-NC se distribuyen bajo GPL-2.0-only. Lin
 ## Evidencias por arquitectura
 
 La [matriz de validación Universal](docs/evidencias-universal.md) enlaza las ejecuciones y los SHA-256 de los artefactos comprobados. POWER y LoongArch64 tienen resultados funcionales virtuales y requieren validación física.
+
+[Diagnóstico físico AMD64 y estado del audio en ASUS](docs/asus-x550lc-amd64.md).
