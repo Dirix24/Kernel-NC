@@ -1,0 +1,51 @@
+# Manifiestos internos de los artefactos experimentales
+
+Estos valores se verificaron sobre los ZIP indicados en las [evidencias Universal](evidencias-universal.md). Para comprobar un archivo descargado, descomprime el ZIP en un directorio dedicado y compáralo desde el directorio que contiene `Image`, `.config` y `modules.tar.xz`. Usa `sha256sum --strict -c SHA256SUMS` con el manifiesto de esa arquitectura. `signature.status` registra la verificación de la fuente upstream.
+
+## arm64
+
+```text
+140bcb10b016916b541b414d3ff2e4094719e4829d53f1dd0af91a47a760033e  Image
+157ce670c050eabec060aa9c2faf535782dfecd0c26dea59828370bb1118e7ee  .config
+60289a2bc94730d53e19946e1b15e35a0b7f204445bb673fbba48c64489ae0a1  modules.tar.xz
+dfc8e04a9efb325416a0f1c78883af78eea5655e4f6b9dc7da233f6c3578f95e  signature.status
+2f8dad11c9f8390486eec1322ad8fe6ffb245f4513d1aaabf4c9eb456fe7f1e2  kernelrelease
+44e84b8af9c09137c0d6a31eba35330d19ba87678756752457e82d342725d698  initramfs.cpio
+2e9d39202d063ad34c891af50abe8b6611d6f0c2c0a9f886ec97d05421cb8d10  qemu.log
+```
+
+## riscv64
+
+```text
+95e83e09556d1684885546280f0dac442e600246d90b3c64b677e79c3cb023a1  Image
+ffb9db6d6a23d14f54fb2abc99388427be23bf10485fa9633c650b11d00ccd18  .config
+b2ac9b15a57d96777063fda45b326a873b61fecaa97b7729a24ce97bf9ba9fcd  modules.tar.xz
+dfc8e04a9efb325416a0f1c78883af78eea5655e4f6b9dc7da233f6c3578f95e  signature.status
+2f8dad11c9f8390486eec1322ad8fe6ffb245f4513d1aaabf4c9eb456fe7f1e2  kernelrelease
+cb46c6b9aefe7b3c1e6d330ad2c1afa875bc97faa11bb6b851509b9b8272eada  initramfs.cpio
+f56be162f7323a8df7bcbf13158042bcbaa75b222691c9de6521c3f4b5dc16ba  qemu.log
+```
+
+## x86
+
+```text
+4d88483d4d363fc9a991057d85c78082f15085814014a081631dda701eb7ce29  Image
+fc242f9110f7ac96ef9e80f9c70d6d5f938429818385074314137f596fb3db2b  .config
+e4aded60e9cd52fffeb6de04a714ad1243a83f07192a5a859f61dcb9aa752883  modules.tar.xz
+dfc8e04a9efb325416a0f1c78883af78eea5655e4f6b9dc7da233f6c3578f95e  signature.status
+2f8dad11c9f8390486eec1322ad8fe6ffb245f4513d1aaabf4c9eb456fe7f1e2  kernelrelease
+8242741eee25b3cf84a2cc901fd39c8d33a1fc5c0e19be9bd183ef3905cb555a  initramfs.cpio
+cb42cdead275a3790e84f5352e694b4a85ce35ead87adbdb9479be936e359e05  qemu.log
+```
+
+## arm32
+
+```text
+37e32a9bc5625113edddf61ae6de18b2eb1f7076c2fb9a0b2bc6697f25ea3bbd  Image
+6359fe708a108c339c8eaa9b4d4a93cb77252dd9303f15fb41a208fa754e8f21  .config
+618c71dfbdd3a70a7fa7b576e663409d1fd2d2cbbff5e20b663205990b0996d3  modules.tar.xz
+dfc8e04a9efb325416a0f1c78883af78eea5655e4f6b9dc7da233f6c3578f95e  signature.status
+2f8dad11c9f8390486eec1322ad8fe6ffb245f4513d1aaabf4c9eb456fe7f1e2  kernelrelease
+565705650586bc6e55ec8909cc12b886dc1627e3811947d4a4be6eb70ad88c6f  initramfs.cpio
+d60a3908c5361fd8dfe6e4d7a0c7bf70fd08bab20ad141eee5da35249551e6b0  qemu.log
+```
