@@ -69,7 +69,7 @@ jobs:
           timeout 150 "qemu-system-$MACHINE" -M virt "${boot[@]}" -m 1024 -smp 2 \
             -nographic -no-reboot -kernel "$out/Image" -initrd "$out/runtime.cpio" \
             -drive if=none,id=disk,format=raw,file="$out/runtime.ext4" -device virtio-blk-pci,drive=disk \
-            -netdev 'user,id=net,restrict=on,guestfwd=tcp:10.0.2.100:19000-cmd:/bin/cat' -device virtio-net-pci,netdev=net \
+            -netdev 'user,id=net,restrict=on,guestfwd=tcp:10.0.2.100:19000-cmd:/bin/cat' -device virtio-net-pci,netdev=net,romfile= \
             -append "console=$UART ip=dhcp" | tee "$out/runtime.log"
           tr -d '\r' < "$out/runtime.log" | grep -Fx "KERNEL_NC_CROSS_RUNTIME_OK $MACHINE $(cat "$out/kernelrelease")"
           e2fsck -fn "$out/runtime.ext4"
