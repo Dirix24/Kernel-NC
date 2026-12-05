@@ -73,7 +73,7 @@ if (( $# == 3 )); then
         exit 1
     fi
     package_name=$(dpkg-deb -f "$package" Package)
-    if [[ ! $package_name =~ ^linux-image-6\.12\.[0-9]+(-rc2-secure|-secure)?-kernel-nc-alpha$ ]]; then
+    if [[ ! $package_name =~ ^linux-image-6\.12\.[0-9]+(-rc[23]-secure|-secure)?-kernel-nc-alpha$ ]]; then
         echo 'KERNEL_NC_PREFLIGHT_PACKAGE se requiere un paquete de imagen Kernel-NC' >&2
         exit 1
     fi
@@ -114,6 +114,13 @@ if (( $# == 3 )); then
         -netdev "$netdev"
         -device "$network_device"
     )
+    if [[ $profile == modern && $release == *-rc3-secure-kernel-nc-alpha ]]; then
+        qemu_devices+=(-device ich9-intel-hda,id=hda -audiodev none,id=silent
+                       -device hda-duplex,bus=hda.0,audiodev=silent)
+        mkdir -p "$tmp/root/sbin"
+        ln -s ../bin/busybox "$tmp/root/sbin/modprobe"
+        touch "$tmp/root/test-hda"
+    fi
 fi
 cat > "$tmp/root/init" <<'INIT'
 #!/bin/busybox sh
@@ -124,6 +131,20 @@ if [ -x /bin/memory-probe ]; then
 fi
 /bin/busybox mount -t proc proc /proc
 /bin/busybox mount -t sysfs sysfs /sys
+if [ -f /test-hda ]; then
+    /bin/busybox modprobe snd_hda_intel
+    /bin/busybox grep -q '^snd_hda_intel ' /proc/modules
+    for attempt in 1 2 3 4 5 6 7 8 9 10; do
+        if /bin/busybox grep -Eq 'playback [1-9].*capture [1-9]' /proc/asound/pcm &&
+            [ -c /dev/snd/pcmC0D0p ] && [ -c /dev/snd/pcmC0D0c ]; then
+            echo KERNEL_NC_HDA_PCM_OK
+            break
+        fi
+        /bin/busybox sleep 1
+    done
+    /bin/busybox cat /proc/asound/cards /proc/asound/pcm
+    /bin/busybox grep -q '^snd_hda_codec_generic ' /proc/modules
+fi
 if [ -r /proc/sys/kernel/unprivileged_bpf_disabled ]; then
     /bin/busybox grep -Eq '^[12]$' /proc/sys/kernel/unprivileged_bpf_disabled
     echo KERNEL_NC_BPF_POLICY_OK
@@ -134,7 +155,7 @@ actual_memory=$(/bin/busybox awk '/^MemTotal:/ {print $2}' /proc/meminfo)
 [ "$actual_cpus" -eq "$expected_cpus" ]
 [ "$actual_memory" -ge "$((expected_memory * 768))" ]
 printf 'KERNEL_NC_RESOURCES_OK vcpus=%s memory_kib=%s\n' "$actual_cpus" "$actual_memory"
-/bin/busybox uname -r | /bin/busybox grep -E '^6\.12\.[0-9]+(-rc2-secure|-secure)?-kernel-nc-alpha$'
+/bin/busybox uname -r | /bin/busybox grep -E '^6\.12\.[0-9]+(-rc[23]-secure|-secure)?-kernel-nc-alpha$'
 load_devices() {
     for module in "$disk_module" "$network_module"; do
         if [ -n "$module" ]; then
@@ -251,6 +272,9 @@ fi
     -kernel "$image" -initrd "$tmp/initramfs.cpio" "${qemu_devices[@]}" "${qmp[@]}" \
     -append 'console=ttyS0 rdinit=/init panic=1' 2>&1 | tee -a "$log"
 grep -Fx KERNEL_NC_BOOT_OK < <(tr -d '\r' < "$log")
+if [[ -f $tmp/root/test-hda ]]; then
+    grep -Fx KERNEL_NC_HDA_PCM_OK < <(tr -d '\r' < "$log")
+fi
 if (( $# == 3 )); then
     e2fsck -fn "$tmp/disk.img" | tee -a "$log"
 fi

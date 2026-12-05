@@ -26,7 +26,7 @@ cmp "$work/before" "$work/artifact/SHA256SUMS"
 echo 'PASS: un paquete estándar no supera el paso de publicación seguro'
 
 # A complete package name must still be individually committed by the manifest.
-sed -i "s/$version-kernel-nc-alpha/$version-rc2-secure-kernel-nc-alpha/" "$work/pkg/DEBIAN/control"
+sed -i "s/$version-kernel-nc-alpha/$version-rc3-secure-kernel-nc-alpha/" "$work/pkg/DEBIAN/control"
 dpkg-deb --root-owner-group --build "$work/pkg" "$work/artifact/linux-image-test.deb" >/dev/null
 touch "$work/artifact/"{bzImage,.config,linux-headers-test.deb,linux-libc-dev_test.deb}
 mkdir "$work/artifact/module-policy"

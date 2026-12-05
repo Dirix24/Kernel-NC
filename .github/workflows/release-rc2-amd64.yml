@@ -84,7 +84,7 @@ jobs:
           test "${#build[@]}" -eq 1
           test "${#evidence[@]}" -eq 1
           printf '%s  %s\n' "$MANIFEST_SHA" "${build[0]}/SHA256SUMS" | sha256sum --strict -c -
-          scripts/check-amd64-profile secure-deb "${build[0]}"
+          scripts/check-amd64-profile secure-deb "${build[0]}" rc2
           scripts/check-rc2-endurance "${build[0]}" "${evidence[0]}"
           image=("${build[0]}"/linux-image-*.deb)
           test "${#image[@]}" -eq 1

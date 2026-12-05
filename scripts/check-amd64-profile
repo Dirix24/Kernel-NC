@@ -2,15 +2,19 @@
 # SPDX-License-Identifier: GPL-2.0-only
 set -euo pipefail
 
-if (( $# != 2 )); then
-    echo "Uso: $0 deb|secure-deb DIRECTORIO_ARTEFACTO" >&2
+if (( $# < 2 || $# > 3 )); then
+    echo "Uso: $0 deb|secure-deb DIRECTORIO_ARTEFACTO [rc2|rc3]" >&2
     exit 2
 fi
 profile=$1
 artifact=$(realpath -- "$2")
 case "$profile" in
-    deb) tag=-kernel-nc-alpha ;;
-    secure-deb) tag=-rc2-secure-kernel-nc-alpha ;;
+    deb) (( $# == 2 )) || exit 2; tag=-kernel-nc-alpha ;;
+    secure-deb)
+        candidate=${3-rc3}
+        [[ $candidate == rc2 || $candidate == rc3 ]] || exit 2
+        tag=-$candidate-secure-kernel-nc-alpha
+        ;;
     *) echo "Perfil AMD64 inválido: $profile" >&2; exit 2 ;;
 esac
 shopt -s nullglob
