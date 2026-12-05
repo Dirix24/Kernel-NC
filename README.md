@@ -48,3 +48,7 @@ La primera prueba usa una copia independiente llamada `MAJIX-OS-Kernel-NC-Test`.
 La nueva ISO experimental RC2 conserva la recuperación Debian y añade `mokutil`. Se verificó en QEMU el arranque, la lectura de xattrs de SquashFS y la recuperación. Su prueba física y la resistencia prolongada del artefacto de distribución siguen pendientes. [Hoja de ruta](ROADMAP.md) · [Historial](CHANGELOG.md)
 
 Los scripts y configuraciones de Kernel-NC se distribuyen bajo GPL-2.0-only. Linux y sus componentes conservan sus licencias y créditos originales. Véanse [COPYING](COPYING) y los archivos SPDX y LICENSES del árbol upstream.
+
+## Evidencias por arquitectura
+
+La [matriz de validación Universal](docs/evidencias-universal.md) enlaza las ejecuciones y los SHA-256 de los artefactos comprobados. Los perfiles POWER y LoongArch64 se validan en el PR #29.
