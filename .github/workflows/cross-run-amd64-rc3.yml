@@ -1,0 +1,67 @@
+name: AMD64 RC3 resistencia sobre artefacto exacto
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/amd64-rc3-endurance.yml'
+permissions:
+  actions: read
+  contents: read
+concurrency:
+  group: amd64-rc3-endurance-${{ github.ref }}
+jobs:
+  endurance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    env:
+      RUN_ID: '47545861404'
+      SOURCE_SHA: ab37cb7ebab9a2f853625a1d77a86808727e30c6
+      KERNEL_NC_VM_PROFILE: multicore
+      KERNEL_NC_SOAK_SECONDS: '7200'
+    steps:
+      - name: Exigir un resultado aprobado del candidato de origen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" |
+            jq -e --arg repository "$GITHUB_REPOSITORY" '
+              .head_sha == "e0e93d7ce1e71d16fe20e830598c80fa4578dc62" and .head_repository.full_name == $repository and
+              .path == ".github/workflows/amd64.yml" and .conclusion == "success"
+            '
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ env.RUN_ID }}
+          github-token: ${{ github.token }}
+          name: kernel-nc-amd64-secure-deb
+          path: artifacts
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential qemu-system-x86 busybox-static cpio kmod e2fsprogs
+      - name: Verificar identidad y ejecutar resistencia
+        run: |
+          shopt -s nullglob
+          candidates=(artifacts/linux-*)
+          test "${#candidates[@]}" -eq 1
+          build=${candidates[0]}
+          test "$(head -1 "$build/profile-verification.log")" = "$SOURCE_SHA"
+          images=("$build"/linux-image-*.deb)
+          test "${#images[@]}" -eq 1
+          printf '%s  %s\n' fe09ff94be9093d49e5f0a6425653c500e2112efb0fbd27defb14a4446663f78 "${images[0]}" | sha256sum --strict -c -
+          set -o pipefail
+          scripts/check-amd64-profile secure-deb "$build" rc3 | tee rc3-artifact.log
+          scripts/check-amd64
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: amd64-rc3-exact-endurance
+          include-hidden-files: true
+          if-no-files-found: warn
+          path: |
+            rc3-artifact.log
+            artifacts/linux-*/.config
+            artifacts/linux-*/SHA256SUMS
+            artifacts/linux-*/*qemu.log*
