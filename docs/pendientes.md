@@ -1,8 +1,10 @@
-# Validación pendiente de Kernel-NC Alpha
+# Validación pendiente de Kernel-NC
 
 ## Integración AMD64
 
-Los PR #1 a #5 se integran en una rama a partir de `main`. El flujo AMD64 Universal construye y empaqueta una sola configuración. La imagen y el paquete se verifican con SHA-256 antes de las pruebas dependientes. El registro `kconfig.log` enumera las opciones de los tres fragmentos que conserva `olddefconfig`.
+El PR #24 integra las correcciones del ASUS X550LC sobre Linux 6.12.120 LTS. Su CI aprobó el paquete seguro, cinco perfiles virtuales, UEFI Live, recuperación Debian, pruebas negativas de paquetes y política EFI y de módulos. [CI del PR](https://github.com/Dirix24/Kernel-NC/actions/runs/47509604161) · [Comparación física AMD64](asus-x550lc-amd64.md)
+
+La prueba de dos horas en CI usa su propio manifiesto. El SHA-256 del paquete y la identidad del kernel deben corresponder al artefacto que se vaya a publicar. [Resistencia prolongada](https://github.com/Dirix24/Kernel-NC/actions/runs/47510799204)
 
 | Evidencia | Criterio |
 | --- | --- |
@@ -23,9 +25,9 @@ La [guía de pruebas físicas AMD64](pruebas-fisicas-amd64.md) incluye inventari
 | --- | --- | --- |
 | 1 | Validar AMD64 en hardware físico | Arrancar por UEFI desde USB y comprobar drivers, discos, red, Wi-Fi, suspensión y recuperación. Verificar firmware Realtek y base regulatoria firmada con dispositivos reales. |
 | 2 | Ampliar la estabilidad | Repetir las cargas durante periodos de varias horas en hardware. Registrar temperatura, presión de memoria, fallos de E/S y pérdida de red bajo carga. |
-| 3 | Ampliar arquitectura | Preparar compilación, arranque y pruebas en ARM64 y RISC-V antes de anunciar compatibilidad. |
+| 3 | Ampliar arquitectura | Ampliar la validación ARM64 y RISC-V de QEMU a E/S, red, paquetes y hardware. Completar x86 de 32 bits y ARM32 con evidencia independiente. |
 | 4 | Preparar medios distribuibles | Validar la integración de firmware, Secure Boot y actualización y recuperación en el sistema que consumirá el kernel. |
 
-Las comprobaciones de QEMU cubren el perfil AMD64 Universal y el hardware virtual de la prueba. Kernel-NC se mantiene en Alpha.
+Las comprobaciones de QEMU cubren el perfil AMD64 Universal y el hardware virtual de la prueba. La ISO RC2 sigue siendo experimental. RC1 continúa publicada como prerelease.
 
 Los [criterios para Beta AMD64](beta-amd64.md) incluyen trazabilidad del paquete, resistencia, firma EFI y validación física.
