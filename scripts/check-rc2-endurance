@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-2.0-only
+set -euo pipefail
+
+(( $# == 2 )) || { echo 'Uso: scripts/check-rc2-endurance DIRECTORIO_BUILD DIRECTORIO_RESISTENCIA' >&2; exit 2; }
+build=$(realpath -e -- "$1")
+evidence=$(realpath -e -- "$2")
+(cd "$build" && sha256sum --strict -c SHA256SUMS)
+cmp -- "$build/SHA256SUMS" "$evidence/SHA256SUMS"
+cmp -- "$build/.config" "$evidence/.config"
+
+log=$(mktemp)
+trap 'rm -f -- "$log"' EXIT
+tr -d '\r' < "$evidence/bzImage.soak-qemu.log" > "$log"
+grep -Fxq 'KERNEL_NC_SOAK_OK' "$log"
+for workload in cpu memory disk network; do
+    awk -v workload="$workload" '
+        $1 == "KERNEL_NC_SOAK_WORKER" && $2 == "workload=" workload {
+            split($3, rounds, "=")
+            split($4, seconds, "=")
+            if (rounds[2] + 0 >= 1 && seconds[2] + 0 >= 7200) passed++
+        }
+        END { exit passed != 1 }
+    ' "$log"
+done
+printf 'Resistencia: cuatro cargas verificadas durante al menos 7.200 segundos\n'
