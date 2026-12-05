@@ -1,9 +1,10 @@
 # Hoja de ruta
 
-1. **Fundación**. Estructura, licencia, documentación y Linux 6.12 LTS fijado.
-2. **AMD64 Universal**. La compilación Debian y el arranque básico se validaron en CI. Los [criterios pendientes](docs/pendientes.md) guían la siguiente validación.
-3. **Perfiles y validación**. Probar carga de módulos, discos, red, instalación, desinstalación y recuperación. Establecer una referencia de rendimiento con Linux upstream antes de introducir optimizaciones. Incorporar Desktop, Lite, Performance, Server, Robotics, Embedded, Portable, Secure y Realtime según se validen.
-4. **Automatización**. Ampliar CI, compilación cruzada, pruebas de reproducibilidad, benchmarks y mantenimiento de Linux 6.12 LTS.
-5. **Más arquitecturas**. Incorporar ARM64 y RISC-V primero. Evaluar después x86 de 32 bits, ARM32, PowerPC, LoongArch y s390x.
-6. **Integración**. Evaluar Ruist OS, MAJIX OS, UniServer y plataformas de robótica después de validar la base.
-7. **Ingeniería avanzada**. Incorporar parches propios con pruebas comparativas y responsable de mantenimiento.
+1. **AMD64**. Repetir la prueba física en el ASUS X550LC con la ISO experimental RC2. Comprobar audio analógico y HDMI, Wi-Fi, lector SD, temperaturas, suspensión y recuperación. Comparar ACPI y mantener abierta la incidencia RCU mientras falte su causa. La publicación de RC2 depende de la resistencia del artefacto exacto y de la validación correspondiente.
+2. **ARM64 y RISC-V**. Conservar compilación, manifiestos y arranque QEMU como punto de partida. Ampliar cada perfil con E/S de disco, red, paquetes, gestión de firmware y pruebas físicas propias.
+3. **x86 y ARM32**. Validar los perfiles BIOS i686 y ARMv7 virt del PR #27. Registrar CPU mínima, ABI, firmware y los dispositivos cubiertos.
+4. **PowerPC y LoongArch**. Validar un primer perfil POWER little-endian sobre pSeries y un LoongArch64 sobre QEMU virt. Debian 13 ofrece los compiladores cruzados. Verificar SLOF y el firmware UEFI LoongArch por separado. [pSeries](https://www.qemu.org/docs/master/system/ppc/pseries.html) · [LoongArch virt](https://www.qemu.org/docs/master/system/loongarch/virt.html)
+5. **Distribución y seguridad**. Mantener paquetes, fuentes, manifiestos y claves de firma identificables. Verificar cadena EFI, revocación y recuperación física antes de declarar estabilidad.
+6. **Integración**. Mantener MAJIX OS como prueba experimental independiente. Documentar la futura integración con Ruist OS y los requisitos de medios con binarios separados por arquitectura.
+
+Consulta los [resultados actuales](docs/arquitecturas.md) y los [criterios de aceptación pendientes](docs/pendientes.md).
