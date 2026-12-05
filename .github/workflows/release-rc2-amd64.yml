@@ -5,6 +5,9 @@ on:
     types: [completed]
     branches: [fix/amd64-asus-x550lc]
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-rc2-amd64.yml']
   pull_request:
     paths:
       - '.github/workflows/release-rc2-amd64.yml'
@@ -24,7 +27,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: tests/check-rc2-endurance
   publish:
-    if: (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') || (github.event.workflow_run.id == 47510799204 && github.event.workflow_run.conclusion == 'success')
+    if: ((github.event_name == 'workflow_dispatch' || github.event_name == 'push') && github.ref == 'refs/heads/main') || (github.event.workflow_run.id == 47510799204 && github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
