@@ -1,0 +1,95 @@
+name: POWER y LoongArch64 experimentales
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'architectures/powerpc/**'
+      - 'architectures/loongarch64/**'
+      - 'scripts/build-cross'
+      - 'tests/cross-init.c'
+      - 'upstream/**'
+      - '.github/workflows/powerpc-loongarch.yml'
+permissions:
+  contents: read
+jobs:
+  cross:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: powerpc
+            machine: ppc64le
+            tools: powerpc64le-linux-gnu
+            libc: ppc64el
+            emulator: ppc64
+            board: pseries
+            uart: hvc0
+            extra_packages: qemu-system-ppc
+          - arch: loongarch64
+            machine: loongarch64
+            tools: loongarch64-linux-gnu
+            libc: loong64
+            emulator: loongarch64
+            board: virt
+            uart: ttyS0
+            extra_packages: qemu-system-misc qemu-efi-loongarch64
+            firmware: /usr/share/qemu-efi-loongarch64/QEMU_EFI.fd
+    runs-on: ubuntu-24.04
+    container: debian:13
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    env:
+      PLATFORM: ${{ matrix.arch }}
+      MACHINE: ${{ matrix.machine }}
+      TOOLS: ${{ matrix.tools }}
+      CROSS_LIBC: ${{ matrix.libc }}
+      EMULATOR: ${{ matrix.emulator }}
+      BOARD: ${{ matrix.board }}
+      UART: ${{ matrix.uart }}
+      EXTRA_PACKAGES: ${{ matrix.extra_packages }}
+      FIRMWARE: ${{ matrix.firmware }}
+    steps:
+      - run: |
+          apt-get update
+          read -r -a extra <<< "$EXTRA_PACKAGES"
+          apt-get install -y --no-install-recommends git ca-certificates curl gnupg xz-utils zstd bsdextrautils \
+            "gcc-$TOOLS" "libc6-dev-$CROSS_LIBC-cross" build-essential bc bison flex \
+            libssl-dev libelf-dev dwarves cpio kmod perl "${extra[@]}"
+      - uses: actions/checkout@v4
+      - run: scripts/build-cross "$PLATFORM" "build/cross-$PLATFORM"
+      - name: Arranque con firmware virtual e identidad nativa
+        run: |
+          out="build/cross-$PLATFORM"
+          (cd "$out" && sha256sum --strict -c SHA256SUMS)
+          root=$(mktemp -d)
+          mkdir -p "$root"/{proc,sys,dev}
+          mknod "$root/dev/console" c 5 1
+          "$TOOLS-gcc" -static -O2 -Wall -Wextra -Werror -DEXPECTED_MACHINE=\"$MACHINE\" tests/cross-init.c -o "$root/init"
+          (cd "$root"; find . -print0 | cpio --null -o -H newc --owner=0:0) > "$out/initramfs.cpio"
+          firmware=()
+          if [[ -n $FIRMWARE ]]; then
+            sha256sum "$FIRMWARE" > "$out/firmware.sha256"
+            firmware=(-cpu la464 -bios "$FIRMWARE")
+          fi
+          timeout 240 "qemu-system-$EMULATOR" -M "$BOARD" "${firmware[@]}" -m 2048 -smp 2 \
+            -nographic -vga none -nic none -no-reboot -kernel "$out/Image" -initrd "$out/initramfs.cpio" \
+            -append "console=$UART" | tee "$out/qemu.log"
+          tr -d '\r' < "$out/qemu.log" | grep -Fx "KERNEL_NC_CROSS_OK $MACHINE $(cat "$out/kernelrelease")"
+          (cd "$out" && sha256sum initramfs.cpio qemu.log >> SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kernel-nc-${{ matrix.arch }}-experimental
+          path: |
+            build/cross-*/Image
+            build/cross-*/.config
+            build/cross-*/modules.tar.xz
+            build/cross-*/SHA256SUMS
+            build/cross-*/kernelrelease
+            build/cross-*/signature.status
+            build/cross-*/initramfs.cpio
+            build/cross-*/qemu.log
+            build/cross-*/firmware.sha256
+          include-hidden-files: true
+          if-no-files-found: error
