@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-2.0-only
+set -euo pipefail
+repo=$(cd "$(dirname "$0")/.." && pwd)
+work=$(mktemp -d)
+trap 'rm -rf -- "$work"' EXIT
+cd "$work"
+mkdir -p fixture/DEBIAN
+host=$(dpkg --print-architecture)
+foreign=amd64
+[[ $host != "$foreign" ]] || foreign=arm64
+
+make_package() {
+    local tag=$1 architecture=$2
+    cat > fixture/DEBIAN/control <<CONTROL
+Package: linux-image-fixture-$tag
+Version: 1
+Architecture: $architecture
+Maintainer: Test <test@example.invalid>
+Description: package selection fixture
+CONTROL
+    dpkg-deb -b --root-owner-group fixture "linux-image-fixture-$tag.deb" >/dev/null
+}
+make_package primary "$host"
+make_package foreign "$foreign"
+sha256sum linux-image-*.deb > SHA256SUMS
+[[ $("$repo/scripts/architecture" --select-deb "$work") == "$work/linux-image-fixture-primary.deb" ]]
+if "$repo/scripts/architecture" --check-deb linux-image-fixture-foreign.deb; then exit 1; fi
+make_package duplicate "$host"
+sha256sum linux-image-*.deb > SHA256SUMS
+if "$repo/scripts/architecture" --select-deb "$work"; then exit 1; fi
+rm linux-image-fixture-duplicate.deb
+printf corrupt >> linux-image-fixture-primary.deb
+if "$repo/scripts/architecture" --select-deb "$work"; then exit 1; fi
+printf 'PASS selección de paquete nativo, rechazo de incompatibilidad, ambigüedad y corrupción\n'
