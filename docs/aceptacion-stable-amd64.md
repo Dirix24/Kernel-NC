@@ -16,3 +16,7 @@ La decisión se toma sobre el commit, la huella SHA-256 y la cadena de firma de 
 Se mantiene [RC1 como prerelease](https://github.com/Dirix24/Kernel-NC/releases/tag/v0.1.0-rc1-amd64). El paquete de imagen publicado conserva SHA-256 `e150a252bf5ba3c1ece7cfbf42e21a7b2c6d18f5c0a18735e46a7e77617c02cf` y el commit compilado `973307ef6c5affd4350e41cc670106344cf13ca1`. Los criterios físicos y administrativos impiden declarar Stable.
 
 El ensayo de laboratorio de rotación EFI verifica aceptación de la clave nueva y rechazo de la antigua registrada en `dbx`. La prueba usa claves efímeras y copias OVMF desechables. El estado administrativo requiere todavía custodia, rotación y revocación con la política real del operador. [Procedimiento de claves](release-candidate-amd64.md#ensayo-local-y-operativo-de-rotación)
+
+## Evaluación de RC2 AMD64
+
+El [candidato publicado](https://github.com/Dirix24/Kernel-NC/releases/tag/v0.1.0-rc2-amd64) completó 7.201 segundos en los cuatro trabajadores de resistencia. La [ejecución del paquete exacto](https://github.com/Dirix24/Kernel-NC/actions/runs/47510799204) aprobó la matriz de cinco VM, UEFI Live, recuperación Debian, OVMF Secure Boot, Lockdown y la política de firma de módulos. Persisten la validación física del candidato en Intel y AMD, la recuperación física bajo Secure Boot, la custodia operativa de claves y el aviso RCU previo sin causa demostrada. Estado de publicación: RC experimental.
