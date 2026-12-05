@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   pull_request:
     paths:
-      - '.github/workflows/amd64-rc3-endurance.yml'
+      - '.github/workflows/cross-run-amd64-rc3.yml'
 permissions:
   actions: read
   contents: read
