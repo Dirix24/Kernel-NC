@@ -40,6 +40,7 @@ jobs:
           - arch: arm32
             machine: armv7l
             emulator: arm
+            board: virt,highmem=off
             tools: arm-linux-gnueabihf
             libc: armhf
             uart: ttyAMA0
