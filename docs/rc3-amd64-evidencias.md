@@ -13,3 +13,10 @@ La [ejecución de creación](https://github.com/Dirix24/Kernel-NC/actions/runs/4
 La copia experimental MAJIX contiene el bzImage exacto y registra SHA-256 de ISO `591a74a0e1a062d2f5f9351d84e5a97b8f8ec1be5166162ffdb05339afb4a5ed`. El arranque del medio por UKI autorizada en OVMF, con QEMU TCG 10.0.13, Q35, cuatro vCPU y 4096 MiB, emitió repetidamente avisos `rcu_preempt detected stalls` antes de completar la raíz Live. Los avisos clasificaban CPU 0 sin ticks y la traza mostraba `pv_native_safe_halt`, temporizador de RCU sin despertar y falta de ejecución del hilo RCU. La consola se conservó sin desactivar detectores. La prueba se detuvo y permanece fallida. El alcance es ese perfil virtual concreto; la causa y su relación con el incidente previo siguen abiertas.
 
 La [resistencia separada](https://github.com/Dirix24/Kernel-NC/actions/runs/47568475936) reutiliza el paquete exacto y acredita un perfil distinto cuando finalice. Un resultado positivo allí no elimina el fallo del medio Live con cuatro vCPU. La validación física de audio analógico, HDMI y reanudación del ASUS sigue pendiente. Estado de publicación RC3: retenida.
+
+
+La repetición de la ruta Secure Boot, cambiando solo de cuatro a dos vCPU y conservando 4096 MiB, el medio y la UKI, llegó a usuariospace. Sus marcadores confirmaron HDA, USB Audio PCM, SquashFS, OverlayFS, ACL, xattrs, almacenamiento USB y VirtIO y red sin avisos RCU durante esas comprobaciones. Esto reduce el alcance de la reproducción observada y deja abierta su causa.
+
+La entrada de recuperación de la misma ISO, arrancada por UEFI, llegó al objetivo gráfico con Debian `6.12.118+deb13-amd64`. El resultado pertenece al entorno virtual. El perfil moderno del CI del paquete también verificó reanudación QEMU. El host de laboratorio carecía de acceso a KVM y falta la prueba de altavoces reales.
+
+Con dos vCPU, QEMU capturó 84.442 muestras HDA no nulas, estéreo a 44,1 kHz. El guion agotó 900 segundos sin confirmar una sesión Plasma ni una reproducción dirigida desde PipeWire. La prueba de escritorio permanece abierta. El resultado global de la ISO sigue siendo experimental.
