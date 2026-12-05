@@ -5,8 +5,8 @@
 | AMD64 | Debian estándar y seguro | Compilaciones, QEMU, OVMF, recuperación y un arranque físico comunicado en ASUS X550LC. Quedan comprobaciones de dispositivos en el equipo. |
 | ARM64 | Perfil QEMU virt | Image y módulos compilados, SHA-256 verificado, arranque e identidad aarch64 aprobados. Hardware físico pendiente. |
 | RISC-V 64 | Perfil QEMU virt | Image y módulos compilados, SHA-256 verificado, arranque con OpenSBI e identidad riscv64 aprobados. Hardware físico pendiente. |
-| x86 32 | Pendiente | Sin compilación ni arranque de Kernel-NC. |
-| ARM32 | Pendiente | Sin compilación ni arranque de Kernel-NC. |
+| x86 32 | Experimental | Compilación cruzada y arranque básico en QEMU. |
+| ARM32 | Experimental | Compilación cruzada y arranque básico en QEMU. |
 | PowerPC | Pendiente | Sin compilación ni arranque de Kernel-NC. |
 | LoongArch 64 | Pendiente | Sin compilación ni arranque de Kernel-NC. |
 
@@ -26,3 +26,5 @@ Main es la referencia común. Cada rama de arquitectura avanza desde main sin fo
 Antes de eliminar ramas antiguas, compara sus commits con main, revisa PR abiertos y conserva etiquetas, artefactos y evidencias. Solicita autorización expresa para cada grupo que se vaya a eliminar. Conserva RC1.
 
 Las futuras plataformas MIPS/MIPS64 requieren definir endian, ABI, placa QEMU y firmware por perfil. S390x requiere su imagen y consola nativas y un invitado QEMU de la misma arquitectura. Cada plataforma debe tener pruebas y manifiestos independientes antes de distribuirse. Véase el [contrato para distribuciones](integracion-distribuciones.md).
+
+Consulta [las evidencias por arquitectura](evidencias-universal.md) para ver las pruebas funcionales y los manifiestos.

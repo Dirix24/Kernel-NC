@@ -21,7 +21,8 @@ Kernel-NC es una variante experimental de Linux mantenida por Dirix24. Su objeti
 | [AMD64](architectures/amd64/README.md) | Paquetes Debian, regresión QEMU y primer arranque físico de una ISO experimental en ASUS X550LC. |
 | [ARM64](architectures/arm64/README.md) | Image y módulos compilados, manifiesto verificado y arranque en QEMU virt. |
 | [RISC-V 64](architectures/riscv64/README.md) | Image y módulos compilados, manifiesto verificado y arranque en QEMU virt. |
-| [x86 32](architectures/x86/README.md), [ARM32](architectures/arm32/README.md), [PowerPC](architectures/powerpc/README.md), [LoongArch 64](architectures/loongarch64/README.md) | Guías y ramas reservadas. Pendientes de compilación y arranque propios. |
+| [x86 32](architectures/x86/README.md), [ARM32](architectures/arm32/README.md) | Compilación cruzada y arranque básico aprobados en QEMU. |
+| [POWER](architectures/powerpc/README.md), [LoongArch64](architectures/loongarch64/README.md) | Perfiles experimentales pendientes de cerrar la validación en el PR #29. |
 
 [Artefactos y pruebas por arquitectura](docs/arquitecturas.md)
 
@@ -45,7 +46,7 @@ Para instalar, empieza con una VM desechable y simula la instalación del paquet
 
 La primera prueba usa una copia independiente llamada `MAJIX-OS-Kernel-NC-Test`. El objetivo es arrancar la sesión Live de MAJIX con el kernel AMD64 seguro de `main`, sus módulos y el firmware de la distribución. El kernel Debian de origen queda como opción de recuperación. [Requisitos de ISO Live e instalable](docs/medios-live.md)
 
-La nueva ISO experimental RC2 conserva la recuperación Debian y añade `mokutil`. Se verificó en QEMU el arranque, la lectura de xattrs de SquashFS y la recuperación. Su prueba física y la resistencia prolongada del artefacto de distribución siguen pendientes. [Hoja de ruta](ROADMAP.md) · [Historial](CHANGELOG.md)
+La nueva ISO experimental RC2 conserva la recuperación Debian y añade `mokutil`. Se verificó en QEMU el arranque, la lectura de xattrs de SquashFS y la recuperación. Su prueba física sigue pendiente. La [prerelease AMD64 RC2](https://github.com/Dirix24/Kernel-NC/releases/tag/v0.1.0-rc2-amd64) publica el paquete exacto del [ensayo de 7.201 segundos](https://github.com/Dirix24/Kernel-NC/actions/runs/47510799204). Descarga los adjuntos junto con `SHA256SUMS.download` y ejecuta `sha256sum --strict -c SHA256SUMS.download` desde el directorio de descargas. [Hoja de ruta](ROADMAP.md) · [Historial](CHANGELOG.md)
 
 Los scripts y configuraciones de Kernel-NC se distribuyen bajo GPL-2.0-only. Linux y sus componentes conservan sus licencias y créditos originales. Véanse [COPYING](COPYING) y los archivos SPDX y LICENSES del árbol upstream.
 
