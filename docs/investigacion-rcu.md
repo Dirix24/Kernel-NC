@@ -39,3 +39,14 @@ En el incidente histórico, los diez avisos del temporizador muestran `cpu=2 tim
 El workflow AMD64 de observación reutiliza el artefacto exacto de la ejecución 47510799204. Ejecuta cuatro vCPU virtuales durante 120 segundos en dos runners independientes. Un caso conserva la afinidad del runner y el otro limita los hilos al primer CPU autorizado. Registra el límite y la afinidad. El detector RCU y el supervisor habitual permanecen activos. No genera presión adicional sobre equipos físicos del operador.
 
 Es una comparación acotada sobre TCG. Para distinguir una regresión del invitado de los efectos de planificación siguen haciendo falta repeticiones, un anfitrión KVM autorizado y, si reaparece, la traza completa. Una pasada limpia no resuelve el aviso original.
+
+
+## Comparación MAJIX RC3 con OVMF y cuatro vCPU
+
+La ISO `591a74a0e1a062d2f5f9351d84e5a97b8f8ec1be5166162ffdb05339afb4a5ed` y la UKI `54e22b06aabd75aa5a472fd941472f85b3cd32a131a1c8876d2e7ce14e207019` se ejecutaron con QEMU TCG 10.0.13, Q35, SMM, 4096 MiB y cuatro vCPU. La primera ejecución emitió cuatro avisos RCU antes de completar la raíz Live. Mostró CPU 0 sin ticks, el temporizador del hilo RCU sin despertar y `pv_native_safe_halt` en la traza NMI.
+
+La repetición con las mismas entradas y el runner de aquella ejecución llegó a la raíz Live, con HDA, USB Audio PCM, red, almacenamiento y Secure Boot activos. No emitió avisos RCU durante la observación. El proceso de observación terminó con estado 143 antes de confirmar el escritorio. El ensayo anterior de dos vCPU tampoco emitió avisos RCU y conservó el fallo de validación de Plasma.
+
+Se ejecutaron dos controles secuenciales de 240 segundos con Q35, cuatro vCPU, 4096 MiB y OVMF Secure Boot. RC2 y el kernel de recuperación Debian 6.12.118 iniciaron la raíz Live sin avisos RCU. Cada control usó su propia UKI y claves de laboratorio efímeras. RC2 y RC3 comparten la configuración relevante de temporizadores, preempción y RCU. Debian difiere en frecuencia del tick y configuración de dynticks. El host carecía de acceso a KVM.
+
+En la repetición sin avisos, Linux eligió TSC y el monitor informó LAPIC one-shot habilitado en CPU 0 y CPU 2. La muestra de ejecución y espera de los hilos QEMU pertenece a esa repetición; falta una captura equivalente durante el fallo. La evidencia establece una incidencia intermitente. Su atribución a Linux, TCG o a la interacción sigue abierta. [Candidato y resistencia exacta](rc3-amd64-evidencias.md).
