@@ -12,14 +12,47 @@ case $(uname -m) in
     loongarch64) platform=loongarch64 ;;
     *) echo 'Arquitectura de kernel no reconocida' >&2; exit 1 ;;
 esac
-if [[ ${1:-} == --check-deb && $# == 2 ]]; then
-    host=$(dpkg --print-architecture)
-    package=$(dpkg-deb -f "$2" Architecture)
-    [[ $package == "$host" ]] || {
-        printf 'Paquete %s incompatible con Debian %s\n' "$package" "$host" >&2
-        exit 1
-    }
-else
-    (( $# == 0 )) || exit 2
-fi
+case "${1:-}" in
+    '') (( $# == 0 )) || exit 2 ;;
+    --check-deb)
+        (( $# == 2 )) || exit 2
+        host=$(dpkg --print-architecture)
+        package=$(dpkg-deb -f "$2" Architecture)
+        [[ $package == "$host" ]] || {
+            printf 'Paquete %s incompatible con Debian %s\n' "$package" "$host" >&2
+            exit 1
+        }
+        ;;
+    --select-deb)
+        (( $# == 2 )) || exit 2
+        directory=$(realpath -e -- "$2")
+        cd -- "$directory"
+        host=$(dpkg --print-architecture)
+        [[ -f SHA256SUMS && ! -L SHA256SUMS ]] || {
+            echo 'Se requiere un manifiesto SHA256SUMS local' >&2
+            exit 1
+        }
+        shopt -s nullglob
+        compatible=()
+        for candidate in linux-image-*.deb; do
+            [[ -f $candidate && ! -L $candidate && $candidate =~ ^linux-image-[a-zA-Z0-9.+_~:-]+\.deb$ ]] || exit 1
+            checksum=$(sha256sum -- "$candidate")
+            if [[ $(grep -Fxc -- "$checksum" SHA256SUMS) != 1 ]]; then
+                printf 'El manifiesto no verifica %s\n' "$candidate" >&2
+                exit 1
+            fi
+            name=$(dpkg-deb -f "$candidate" Package)
+            [[ $name == linux-image-* ]] || exit 1
+            package=$(dpkg-deb -f "$candidate" Architecture)
+            [[ $package != "$host" ]] || compatible+=("$candidate")
+        done
+        if (( ${#compatible[@]} != 1 )); then
+            printf 'Se requiere un único paquete de imagen para %s, encontrados %s\n' "$host" "${#compatible[@]}" >&2
+            exit 1
+        fi
+        printf '%s/%s\n' "${directory%/}" "${compatible[0]}"
+        exit 0
+        ;;
+    *) echo 'Uso: scripts/architecture [--check-deb PAQUETE|--select-deb DIRECTORIO]' >&2; exit 2 ;;
+esac
 printf '%s\n' "$platform"
