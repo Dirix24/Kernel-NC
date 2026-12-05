@@ -117,6 +117,8 @@ if (( $# == 3 )); then
     if [[ $profile == modern && $release == *-rc3-secure-kernel-nc-alpha ]]; then
         qemu_devices+=(-device ich9-intel-hda,id=hda -audiodev none,id=silent
                        -device hda-duplex,bus=hda.0,audiodev=silent)
+        mkdir -p "$tmp/root/sbin"
+        ln -s ../bin/busybox "$tmp/root/sbin/modprobe"
         touch "$tmp/root/test-hda"
     fi
 fi
@@ -131,11 +133,17 @@ fi
 /bin/busybox mount -t sysfs sysfs /sys
 if [ -f /test-hda ]; then
     /bin/busybox modprobe snd_hda_intel
-    /bin/busybox modprobe snd_hda_codec_generic
     /bin/busybox grep -q '^snd_hda_intel ' /proc/modules
-    /bin/busybox grep -E 'playback [1-9].*capture [1-9]' /proc/asound/pcm
-    [ -c /dev/snd/pcmC0D0p ] && [ -c /dev/snd/pcmC0D0c ] || exit 1
-    echo KERNEL_NC_HDA_PCM_OK
+    for attempt in 1 2 3 4 5 6 7 8 9 10; do
+        if /bin/busybox grep -Eq 'playback [1-9].*capture [1-9]' /proc/asound/pcm &&
+            [ -c /dev/snd/pcmC0D0p ] && [ -c /dev/snd/pcmC0D0c ]; then
+            echo KERNEL_NC_HDA_PCM_OK
+            break
+        fi
+        /bin/busybox sleep 1
+    done
+    /bin/busybox cat /proc/asound/cards /proc/asound/pcm
+    /bin/busybox grep -q '^snd_hda_codec_generic ' /proc/modules
 fi
 if [ -r /proc/sys/kernel/unprivileged_bpf_disabled ]; then
     /bin/busybox grep -Eq '^[12]$' /proc/sys/kernel/unprivileged_bpf_disabled
