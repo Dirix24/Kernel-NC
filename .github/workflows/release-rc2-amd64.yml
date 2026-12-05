@@ -111,10 +111,31 @@ jobs:
           Conserva RC1 y el kernel de recuperación. Verifica SHA256SUMS antes de usar los paquetes.
           Los archivos de fuente incluyen el árbol del proyecto y la distribución original firmada de Linux.
           NOTES
+          # GitHub normalizes '~' in uploaded asset names.
+          for package in release/*~*.deb; do
+            mv -- "$package" "${package//\~/.}"
+          done
           (cd release && sha256sum -- * > SHA256SUMS)
       - name: Publicar la prerelease AMD64
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            # Verify all existing payload bytes before adding the public-name manifest.
+            gh api "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG" > published.json
+            while read -r digest file; do
+              jq -e --arg file "$file" --arg digest "sha256:$digest" \
+                'any(.assets[]; .name == $file and .digest == $digest)' published.json
+            done < release/SHA256SUMS
+            cp release/SHA256SUMS SHA256SUMS.download
+            if ! jq -e 'any(.assets[]; .name == "SHA256SUMS.download")' published.json >/dev/null; then
+              gh release upload "$RELEASE_TAG" SHA256SUMS.download
+            else
+              digest=$(sha256sum SHA256SUMS.download | cut -d ' ' -f1)
+              jq -e --arg digest "sha256:$digest" \
+                'any(.assets[]; .name == "SHA256SUMS.download" and .digest == $digest)' published.json
+            fi
+            exit 0
+          fi
           gh release create "$RELEASE_TAG" release/* --target "$BUILD_SHA" --prerelease \
             --title 'Kernel-NC RC2 AMD64 experimental' --notes-file release/RC2-NOTES.md
