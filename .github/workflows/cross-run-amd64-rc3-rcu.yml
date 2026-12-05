@@ -1,0 +1,79 @@
+name: RC3 Secure Boot con cuatro vCPU en TCG y KVM
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/cross-run-amd64-rc3-rcu.yml'
+permissions:
+  actions: read
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ab37cb7ebab9a2f853625a1d77a86808727e30c6
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 47545861404
+          github-token: ${{ github.token }}
+          name: kernel-nc-amd64-secure-deb
+          path: artifacts
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends kmod sbsigntool efitools systemd-ukify systemd-boot-efi python3-virt-firmware qemu-system-x86 ovmf busybox-static cpio mtools acl
+      - name: Comparar sobre la misma imagen, con un initramfs mínimo
+        shell: bash
+        run: |
+          set -o pipefail
+          shopt -s nullglob
+          candidates=(artifacts/linux-*)
+          test "${#candidates[@]}" -eq 1
+          build=${candidates[0]}
+          image=("$build"/linux-image-*.deb)
+          test "${#image[@]}" -eq 1
+          printf '%s  %s\n' fe09ff94be9093d49e5f0a6425653c500e2112efb0fbd27defb14a4446663f78 "${image[0]}" | sha256sum --strict -c -
+          scripts/check-amd64-profile secure-deb "$build" rc3
+          scratch=$(mktemp -d)
+          trap 'rm -rf -- "$scratch"' EXIT
+          cp tests/module-lockdown-init "$scratch/"
+          mkdir logs "$scratch/bin"
+          export QEMU_REAL
+          QEMU_REAL=$(command -v qemu-system-x86_64)
+          cat > "$scratch/bin/qemu-system-x86_64" <<'QEMU'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          if [[ ${RC3_CHECK_KVM:-0} == 1 ]]; then
+            sudo setfacl -m "u:$USER:rw" /dev/kvm
+            getfacl --absolute-names /dev/kvm >&2
+          fi
+          exec "$QEMU_REAL" "$@"
+          QEMU
+          chmod 0755 "$scratch/bin/qemu-system-x86_64"
+          export PATH="$scratch/bin:$PATH"
+          qemu-system-x86_64 --version | tee logs/qemu-version.log
+          for accel in tcg kvm; do
+            if [[ $accel == kvm ]]; then
+              if [[ ! -c /dev/kvm ]]; then
+                echo 'KVM OMITIDO: /dev/kvm no disponible en este runner' | tee logs/kvm-status.log
+                continue
+              fi
+              export RC3_CHECK_KVM=1
+            fi
+            sed -e "s/accel=tcg/accel=$accel/" -e 's/-m 768 -smp 2/-m 4096 -smp 4/' \
+              tests/amd64-secure-boot-vm > "$scratch/secure-vm"
+            bash "$scratch/secure-vm" "$build" /usr/share/OVMF/OVMF_CODE_4M.secboot.fd \
+              /usr/share/OVMF/OVMF_VARS_4M.fd /usr/lib/systemd/boot/efi/linuxx64.efi.stub \
+              "$(command -v busybox)" "logs/$accel" 2>&1 | tee "logs/$accel-summary.log"
+            if grep -aiE 'rcu.*(detected stalls|kthread starved)|Kernel panic|soft lockup|blocked for more than' logs/"$accel"/*.log; then
+              exit 1
+            fi
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rc3-secure-4vcpu-comparison
+          path: logs/
