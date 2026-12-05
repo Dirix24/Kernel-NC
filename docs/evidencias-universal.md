@@ -5,10 +5,10 @@ Base común Linux 6.12.120 LTS. Las pruebas siguientes se realizaron en QEMU. Pa
 | Plataforma | Compilación y arranque | Memoria | Almacenamiento, red y módulos | Seguridad y paquetes | Validación física |
 | --- | --- | --- | --- | --- | --- |
 | AMD64 | Debian amd64, UEFI Live y cinco perfiles QEMU | Resistencia de dos horas, CPU y RAM | NVMe, SATA, USB, Ethernet y recuperación Debian aprobados | OVMF Secure Boot, Lockdown y firma obligatoria de módulos, con pruebas negativas | ASUS X550LC previo; candidato exacto y AMD físico pendientes |
-| ARM64 | Cruzada y arranque QEMU virt | Comprobación básica de arranque | ext4, eco TCP VirtIO y carga de veth | Archivo experimental con manifiesto; Secure Boot y paquete instalable pendientes | Pendiente |
-| RISC-V 64 | Cruzada y arranque QEMU virt | Comprobación básica de arranque | ext4, eco TCP VirtIO y carga de veth | Archivo experimental con manifiesto; Secure Boot y paquete instalable pendientes | Pendiente |
-| x86 32 bits | Cruzada y arranque QEMU | Comprobación básica de arranque | Validación funcional pendiente | Archivo experimental con manifiesto; paquete instalable pendiente | Pendiente |
-| ARM32 | Cruzada y arranque QEMU | Comprobación básica de arranque | Validación funcional pendiente | Archivo experimental con manifiesto; paquete instalable pendiente | Pendiente |
+| ARM64 | Cruzada y arranque QEMU virt | Prueba verificada de 16 MiB | ext4, eco TCP VirtIO y carga de veth | Archivo experimental con manifiesto; Secure Boot y paquete instalable pendientes | Pendiente |
+| RISC-V 64 | Cruzada y arranque QEMU virt | Prueba verificada de 16 MiB | ext4, eco TCP VirtIO y carga de veth | Archivo experimental con manifiesto; Secure Boot y paquete instalable pendientes | Pendiente |
+| x86 32 bits | Cruzada y arranque QEMU | Prueba verificada de 16 MiB | ext4, eco TCP VirtIO y carga de nf_log_syslog | Archivo experimental con manifiesto; paquete instalable pendiente | Pendiente |
+| ARM32 | Cruzada y arranque QEMU | Prueba verificada de 16 MiB | ext4, eco TCP VirtIO y carga de qrtr | Archivo experimental con manifiesto; paquete instalable pendiente | Pendiente |
 | POWER ppc64le | Compilación confirmada; arranque pSeries en validación | Pendiente | Pendiente | PR experimental | Pendiente |
 | LoongArch64 | Compilación EFI y arranque QEMU en validación | Pendiente | Pendiente | PR experimental | Pendiente |
 
@@ -23,3 +23,5 @@ Base común Linux 6.12.120 LTS. Las pruebas siguientes se realizaron en QEMU. Pa
 Continúan abiertas la validación física, la operación de claves de distribución y la investigación del aviso RCU previo. Los ensayos TCG breves de caracterización no establecen su causa. [Caracterización RCU](https://github.com/Dirix24/Kernel-NC/actions/runs/47515361118).
 
 [Manifiestos internos de los artefactos experimentales](manifiestos-universal.md).
+
+La matriz de [pruebas funcionales del PR #39](https://github.com/Dirix24/Kernel-NC/actions/runs/47538815901) reutiliza los cuatro artefactos. En ARM32, QEMU expone los recursos PCI bajo 4 GiB para permitir que el invitado detecte el disco y la red.
