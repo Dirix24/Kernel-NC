@@ -55,8 +55,8 @@ fragments=(
 if [[ $mode == upstream ]]; then
     export LOCALVERSION=
 elif [[ $mode == secure-deb ]]; then
-    export LOCALVERSION=-secure-kernel-nc-alpha
-    export KDEB_PKGVERSION="$version-0.1.0~beta1.secure1"
+    export LOCALVERSION=-rc2-secure-kernel-nc-alpha
+    export KDEB_PKGVERSION="$version-0.1.0~rc2"
     fragments+=(architectures/amd64/secure.config)
     # The fresh source tree generates a private signing key for this build only.
     trap 'rm -f -- "$source_dir/certs/signing_key.pem"' EXIT

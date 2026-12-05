@@ -10,7 +10,7 @@ profile=$1
 artifact=$(realpath -- "$2")
 case "$profile" in
     deb) tag=-kernel-nc-alpha ;;
-    secure-deb) tag=-secure-kernel-nc-alpha ;;
+    secure-deb) tag=-rc2-secure-kernel-nc-alpha ;;
     *) echo "Perfil AMD64 inválido: $profile" >&2; exit 2 ;;
 esac
 shopt -s nullglob
