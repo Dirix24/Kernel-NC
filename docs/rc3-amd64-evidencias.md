@@ -1,0 +1,15 @@
+# Validación del candidato RC3 AMD64
+
+- Versión Debian `6.12.120-0.1.0~rc3`, kernel `6.12.120-rc3-secure-kernel-nc-alpha`.
+- Commit exacto de compilación `ab37cb7ebab9a2f853625a1d77a86808727e30c6`.
+- SHA-256 de la imagen Debian `fe09ff94be9093d49e5f0a6425653c500e2112efb0fbd27defb14a4446663f78`.
+- SHA-256 de bzImage `0bc790940342ba91c144e055571485b5b387e109f0e08d07b58bc96f81c9a324`.
+- SHA-256 del manifiesto de compilación `9e7fb00dac9a1bc5b9b77b1a78b326498baa7310c3334563beb389d4e2e677b5`.
+
+La [ejecución de creación](https://github.com/Dirix24/Kernel-NC/actions/runs/47545861404) aprobó UEFI Live, recuperación Debian, Secure Boot, Lockdown, firma de módulos y cinco perfiles QEMU. El perfil moderno exigió que el códec HDA se cargase automáticamente y que se registrasen dispositivos PCM de captura y reproducción. Las rutas de imagen y módulos del paquete son distintas de las de RC1, RC2 y Debian. El paquete general `linux-libc-dev` comparte nombre entre versiones y no es necesario para arrancar.
+
+## Regresión Live reproducida
+
+La copia experimental MAJIX contiene el bzImage exacto y registra SHA-256 de ISO `591a74a0e1a062d2f5f9351d84e5a97b8f8ec1be5166162ffdb05339afb4a5ed`. El arranque del medio por UKI autorizada en OVMF, con QEMU TCG 10.0.13, Q35, cuatro vCPU y 4096 MiB, emitió repetidamente avisos `rcu_preempt detected stalls` antes de completar la raíz Live. Los avisos clasificaban CPU 0 sin ticks y la traza mostraba `pv_native_safe_halt`, temporizador de RCU sin despertar y falta de ejecución del hilo RCU. La consola se conservó sin desactivar detectores. La prueba se detuvo y permanece fallida. El alcance es ese perfil virtual concreto; la causa y su relación con el incidente previo siguen abiertas.
+
+La [resistencia separada](https://github.com/Dirix24/Kernel-NC/actions/runs/47568475936) reutiliza el paquete exacto y acredita un perfil distinto cuando finalice. Un resultado positivo allí no elimina el fallo del medio Live con cuatro vCPU. La validación física de audio analógico, HDMI y reanudación del ASUS sigue pendiente. Estado de publicación RC3: retenida.
