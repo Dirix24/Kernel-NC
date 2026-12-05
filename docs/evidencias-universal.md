@@ -9,8 +9,8 @@ Base común Linux 6.12.120 LTS. Las pruebas siguientes se realizaron en QEMU. Pa
 | RISC-V 64 | Cruzada y arranque QEMU virt | Prueba verificada de 16 MiB | ext4, eco TCP VirtIO y carga de veth | Archivo experimental con manifiesto; Secure Boot y paquete instalable pendientes | Pendiente |
 | x86 32 bits | Cruzada y arranque QEMU | Prueba verificada de 16 MiB | ext4, eco TCP VirtIO y carga de nf_log_syslog | Archivo experimental con manifiesto; paquete instalable pendiente | Pendiente |
 | ARM32 | Cruzada y arranque QEMU | Prueba verificada de 16 MiB | ext4, eco TCP VirtIO y carga de qrtr | Archivo experimental con manifiesto; paquete instalable pendiente | Pendiente |
-| POWER ppc64le | Compilación confirmada; arranque pSeries en validación | Pendiente | Pendiente | PR experimental | Pendiente |
-| LoongArch64 | Compilación EFI y arranque QEMU en validación | Pendiente | Pendiente | PR experimental | Pendiente |
+| POWER ppc64le | Cruzada y arranque QEMU pSeries | Prueba verificada de 16 MiB | ext4, eco TCP VirtIO y carga de nf_log_syslog | Archivo experimental con manifiesto; Secure Boot y paquete instalable pendientes | Pendiente |
+| LoongArch64 | Cruzada y arranque EFI en QEMU virt | Prueba verificada de 16 MiB | ext4, eco TCP VirtIO y carga de veth | Archivo experimental con manifiesto; Secure Boot y paquete instalable pendientes | Pendiente |
 
 ## Identidad de artefactos
 
@@ -25,3 +25,8 @@ Continúan abiertas la validación física, la operación de claves de distribuc
 [Manifiestos internos de los artefactos experimentales](manifiestos-universal.md).
 
 La matriz de [pruebas funcionales del PR #39](https://github.com/Dirix24/Kernel-NC/actions/runs/47538815901) reutiliza los cuatro artefactos. En ARM32, QEMU expone los recursos PCI bajo 4 GiB para permitir que el invitado detecte el disco y la red.
+
+- POWER, SHA-256 del ZIP `3c5ae9fe96e9b166e87959637259c9c703c4b8759412e5328bca83ada0d026e9`.
+- LoongArch64, SHA-256 del ZIP `75eacaca9fc386dd7a8bf0d2e546095d8b4aafd65e256514b19eb46ea98d8649`. El firmware de la prueba usa el SHA-256 `572759adf3285d5c9583ea294dd78786bbaca0a2347d56d08e5a028954fee2cd`.
+
+[Compilación y arranque POWER y LoongArch64](https://github.com/Dirix24/Kernel-NC/actions/runs/47537615767) y [CI funcional del mismo artefacto](https://github.com/Dirix24/Kernel-NC/actions/runs/47539888851).
