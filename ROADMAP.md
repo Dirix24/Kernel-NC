@@ -11,4 +11,4 @@ Consulta los [resultados actuales](docs/arquitecturas.md) y los [criterios de ac
 
 ## Próximas validaciones Universal
 
-Completar pSeries y LoongArch64 EFI, ampliar las pruebas de dispositivos en x86 y ARM32 y obtener registros físicos. MIPS, MIPS64 y S390x requieren fragmentos Kconfig, compiladores, formato de imagen y plataforma QEMU propios.
+Ampliar la cobertura de dispositivos de los seis perfiles cruzados y obtener registros físicos. Ya se verificaron el arranque en pSeries y EFI LoongArch64, la memoria, el almacenamiento, la red y la carga de módulos en QEMU. MIPS, MIPS64 y S390x requieren fragmentos Kconfig, compiladores, formato de imagen y plataforma QEMU propios.
