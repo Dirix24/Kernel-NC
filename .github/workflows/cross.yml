@@ -5,6 +5,8 @@ on:
     paths:
       - 'architectures/arm64/**'
       - 'architectures/riscv64/**'
+      - 'architectures/x86/**'
+      - 'architectures/arm32/**'
       - 'scripts/build-cross'
       - 'scripts/build'
       - 'tests/cross-init.c'
@@ -28,11 +30,29 @@ jobs:
             tools: riscv64-linux-gnu
             uart: ttyS0
             boot: '-bios default'
+          - arch: x86
+            machine: i686
+            emulator: i386
+            board: pc
+            tools: i686-linux-gnu
+            libc: i386
+            uart: ttyS0
+            boot: '-cpu qemu32'
+          - arch: arm32
+            machine: armv7l
+            emulator: arm
+            tools: arm-linux-gnueabihf
+            libc: armhf
+            uart: ttyAMA0
+            boot: '-cpu cortex-a15'
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
       PLATFORM: ${{ matrix.arch }}
       MACHINE: ${{ matrix.machine }}
+      EMULATOR: ${{ matrix.emulator || matrix.machine }}
+      BOARD: ${{ matrix.board || 'virt' }}
+      CROSS_LIBC: ${{ matrix.libc || matrix.arch }}
       TOOLS: ${{ matrix.tools }}
       UART: ${{ matrix.uart }}
       BOOT: ${{ matrix.boot }}
@@ -40,7 +60,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: |
           sudo apt-get update
-          sudo apt-get install -y "gcc-$TOOLS" "libc6-dev-${PLATFORM}-cross" build-essential bc bison flex libssl-dev libelf-dev dwarves cpio xz-utils qemu-system-arm qemu-system-misc
+          sudo apt-get install -y "gcc-$TOOLS" "libc6-dev-${CROSS_LIBC}-cross" build-essential bc bison flex libssl-dev libelf-dev dwarves cpio xz-utils qemu-system-arm qemu-system-misc qemu-system-x86
       - run: scripts/build-cross "$PLATFORM" "build/cross-$PLATFORM"
       - name: Arrancar el binario exacto en QEMU virt
         run: |
@@ -52,7 +72,7 @@ jobs:
           "$TOOLS-gcc" -static -O2 -Wall -Wextra -Werror -DEXPECTED_MACHINE=\"$MACHINE\" tests/cross-init.c -o "$root/init"
           (cd "$root"; find . -print0 | cpio --null -o -H newc --owner=0:0) > "$out/initramfs.cpio"
           read -r -a boot <<< "$BOOT"
-          timeout 180 "qemu-system-$MACHINE" -M virt "${boot[@]}" -m 1024 -smp 2 \
+          timeout 180 "qemu-system-$EMULATOR" -M "$BOARD" "${boot[@]}" -m 1024 -smp 2 \
             -nographic -no-reboot -kernel "$out/Image" -initrd "$out/initramfs.cpio" \
             -append "console=$UART" | tee "$out/qemu.log"
           tr -d '\r' < "$out/qemu.log" | grep -Fx "KERNEL_NC_CROSS_OK $MACHINE $(cat "$out/kernelrelease")"
