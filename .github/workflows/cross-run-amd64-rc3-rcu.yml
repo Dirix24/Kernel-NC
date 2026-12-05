@@ -40,7 +40,20 @@ jobs:
           scratch=$(mktemp -d)
           trap 'rm -rf -- "$scratch"' EXIT
           cp tests/module-lockdown-init "$scratch/"
-          mkdir logs
+          mkdir logs "$scratch/bin"
+          export QEMU_REAL
+          QEMU_REAL=$(command -v qemu-system-x86_64)
+          cat > "$scratch/bin/qemu-system-x86_64" <<'QEMU'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          if [[ ${RC3_CHECK_KVM:-0} == 1 ]]; then
+            sudo setfacl -m "u:$USER:rw" /dev/kvm
+            getfacl --absolute-names /dev/kvm >&2
+          fi
+          exec "$QEMU_REAL" "$@"
+          QEMU
+          chmod 0755 "$scratch/bin/qemu-system-x86_64"
+          export PATH="$scratch/bin:$PATH"
           qemu-system-x86_64 --version | tee logs/qemu-version.log
           for accel in tcg kvm; do
             if [[ $accel == kvm ]]; then
@@ -48,9 +61,7 @@ jobs:
                 echo 'KVM OMITIDO: /dev/kvm no disponible en este runner' | tee logs/kvm-status.log
                 continue
               fi
-              if [[ ! -w /dev/kvm || ! -r /dev/kvm ]]; then
-                sudo setfacl -m "u:$USER:rw" /dev/kvm
-              fi
+              export RC3_CHECK_KVM=1
             fi
             sed -e "s/accel=tcg/accel=$accel/" -e 's/-m 768 -smp 2/-m 4096 -smp 4/' \
               tests/amd64-secure-boot-vm > "$scratch/secure-vm"
