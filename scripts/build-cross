@@ -12,8 +12,12 @@ case "$arch" in
 esac
 command -v "${prefix}gcc" >/dev/null
 out=$(realpath -m -- "$2")
+mkdir -p -- "$(dirname "$out")"
 mkdir -- "$out"
-log=$(scripts/build verify)
+if ! log=$(scripts/build verify 2>&1); then
+    printf '%s\n' "$log" >&2
+    exit 1
+fi
 printf '%s\n' "$log"
 verified=$(sed -n 's/^Directorio de trabajo: //p' <<< "$log")
 version=$(<upstream/version)
