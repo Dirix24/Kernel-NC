@@ -3,11 +3,27 @@
 set -euo pipefail
 export LC_ALL=C TZ=UTC
 cd "$(dirname "$0")/.."
-(( $# == 2 )) || { echo 'Uso: scripts/build-cross arm64|riscv64 DIRECTORIO_NUEVO' >&2; exit 2; }
+(( $# == 2 )) || { echo 'Uso: scripts/build-cross arm64|riscv64|x86|arm32 DIRECTORIO_NUEVO' >&2; exit 2; }
 arch=$1
+profile=virt
+config=defconfig
+image_target=Image
 case "$arch" in
     arm64) karch=arm64; prefix=aarch64-linux-gnu- ;;
     riscv64) karch=riscv; prefix=riscv64-linux-gnu- ;;
+    x86)
+        karch=x86
+        prefix=i686-linux-gnu-
+        config=i386_defconfig
+        image_target=bzImage
+        profile=pc
+        ;;
+    arm32)
+        karch=arm
+        prefix=arm-linux-gnueabihf-
+        config=multi_v7_defconfig
+        image_target=zImage
+        ;;
     *) echo 'Arquitectura sin perfil de compilación cruzada' >&2; exit 2 ;;
 esac
 command -v "${prefix}gcc" >/dev/null
@@ -28,18 +44,19 @@ export ARCH="$karch" CROSS_COMPILE="$prefix"
 export KBUILD_BUILD_USER=kernel-nc KBUILD_BUILD_HOST=build
 export KBUILD_BUILD_TIMESTAMP="$(date -u -d @1795996800)"
 export LOCALVERSION=-kernel-nc-experimental
-make -C "$src" defconfig
-"$src/scripts/kconfig/merge_config.sh" -m -O "$src" "$src/.config" "architectures/$arch/virt.config"
+make -C "$src" "$config"
+"$src/scripts/kconfig/merge_config.sh" -m -O "$src" "$src/.config" "architectures/$arch/$profile.config"
 make -C "$src" olddefconfig
 while IFS= read -r setting; do
     [[ $setting != CONFIG_* ]] || grep -Fx "$setting" "$src/.config"
-done < "architectures/$arch/virt.config"
-make -C "$src" -j "${JOBS:-$(nproc)}" Image modules
+done < "architectures/$arch/$profile.config"
+make -C "$src" -j "${JOBS:-$(nproc)}" "$image_target" modules
 make -C "$src" INSTALL_MOD_PATH="$out/stage" modules_install
 release=$(make -s -C "$src" kernelrelease)
 # The generated build symlink refers to the private build tree.
 rm -f -- "$out/stage/lib/modules/$release/build"
 tar -C "$out/stage" -cJf "$out/modules.tar.xz" lib/modules
-cp "$src/arch/$karch/boot/Image" "$src/.config" "$verified/signature.status" "$out/"
+cp "$src/arch/$karch/boot/$image_target" "$out/Image"
+cp "$src/.config" "$verified/signature.status" "$out/"
 printf '%s\n' "$release" > "$out/kernelrelease"
 (cd "$out" && sha256sum Image .config modules.tar.xz signature.status kernelrelease > SHA256SUMS)
