@@ -22,7 +22,7 @@ Kernel-NC es una variante experimental de Linux mantenida por Dirix24. Su objeti
 | [ARM64](architectures/arm64/README.md) | Image y módulos compilados, manifiesto verificado y arranque en QEMU virt. |
 | [RISC-V 64](architectures/riscv64/README.md) | Image y módulos compilados, manifiesto verificado y arranque en QEMU virt. |
 | [x86 32](architectures/x86/README.md), [ARM32](architectures/arm32/README.md) | Compilación cruzada y arranque básico aprobados en QEMU. |
-| [POWER](architectures/powerpc/README.md), [LoongArch64](architectures/loongarch64/README.md) | Perfiles experimentales pendientes de cerrar la validación en el PR #29. |
+| [POWER](architectures/powerpc/README.md), [LoongArch64](architectures/loongarch64/README.md) | Compilación, arranque y pruebas funcionales aprobados en QEMU. |
 
 [Artefactos y pruebas por arquitectura](docs/arquitecturas.md)
 
@@ -52,4 +52,4 @@ Los scripts y configuraciones de Kernel-NC se distribuyen bajo GPL-2.0-only. Lin
 
 ## Evidencias por arquitectura
 
-La [matriz de validación Universal](docs/evidencias-universal.md) enlaza las ejecuciones y los SHA-256 de los artefactos comprobados. Los perfiles POWER y LoongArch64 se validan en el PR #29.
+La [matriz de validación Universal](docs/evidencias-universal.md) enlaza las ejecuciones y los SHA-256 de los artefactos comprobados. POWER y LoongArch64 tienen resultados funcionales virtuales y requieren validación física.
