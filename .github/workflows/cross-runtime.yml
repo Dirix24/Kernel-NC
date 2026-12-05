@@ -25,7 +25,7 @@ jobs:
             tools: riscv64-linux-gnu
             uart: ttyS0
             boot: '-bios default'
-            manifest: c97e429232c72d8356e652da1dda5f5e8f4402d393aee8f240336a324120e8
+            manifest: c97e429232c72d8356e652da1dda5f5e8e8f4402d393aee8f240336a324120e8
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
