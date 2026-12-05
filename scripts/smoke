@@ -114,6 +114,11 @@ if (( $# == 3 )); then
         -netdev "$netdev"
         -device "$network_device"
     )
+    if [[ $profile == modern && $release == *-rc3-secure-kernel-nc-alpha ]]; then
+        qemu_devices+=(-device ich9-intel-hda,id=hda -audiodev none,id=silent
+                       -device hda-duplex,bus=hda.0,audiodev=silent)
+        touch "$tmp/root/test-hda"
+    fi
 fi
 cat > "$tmp/root/init" <<'INIT'
 #!/bin/busybox sh
@@ -124,6 +129,14 @@ if [ -x /bin/memory-probe ]; then
 fi
 /bin/busybox mount -t proc proc /proc
 /bin/busybox mount -t sysfs sysfs /sys
+if [ -f /test-hda ]; then
+    /bin/busybox modprobe snd_hda_intel
+    /bin/busybox modprobe snd_hda_codec_generic
+    /bin/busybox grep -q '^snd_hda_intel ' /proc/modules
+    /bin/busybox grep -E 'playback [1-9].*capture [1-9]' /proc/asound/pcm
+    [ -c /dev/snd/pcmC0D0p ] && [ -c /dev/snd/pcmC0D0c ] || exit 1
+    echo KERNEL_NC_HDA_PCM_OK
+fi
 if [ -r /proc/sys/kernel/unprivileged_bpf_disabled ]; then
     /bin/busybox grep -Eq '^[12]$' /proc/sys/kernel/unprivileged_bpf_disabled
     echo KERNEL_NC_BPF_POLICY_OK
@@ -251,6 +264,9 @@ fi
     -kernel "$image" -initrd "$tmp/initramfs.cpio" "${qemu_devices[@]}" "${qmp[@]}" \
     -append 'console=ttyS0 rdinit=/init panic=1' 2>&1 | tee -a "$log"
 grep -Fx KERNEL_NC_BOOT_OK < <(tr -d '\r' < "$log")
+if [[ -f $tmp/root/test-hda ]]; then
+    grep -Fx KERNEL_NC_HDA_PCM_OK < <(tr -d '\r' < "$log")
+fi
 if (( $# == 3 )); then
     e2fsck -fn "$tmp/disk.img" | tee -a "$log"
 fi
