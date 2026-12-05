@@ -18,3 +18,5 @@ La [resistencia separada](https://github.com/Dirix24/Kernel-NC/actions/runs/4756
 La repetición de la ruta Secure Boot, cambiando solo de cuatro a dos vCPU y conservando 4096 MiB, el medio y la UKI, llegó a usuariospace. Sus marcadores confirmaron HDA, USB Audio PCM, SquashFS, OverlayFS, ACL, xattrs, almacenamiento USB y VirtIO y red sin avisos RCU durante esas comprobaciones. Esto reduce el alcance de la reproducción observada y deja abierta su causa.
 
 La entrada de recuperación de la misma ISO, arrancada por UEFI, llegó al objetivo gráfico con Debian `6.12.118+deb13-amd64`. El resultado pertenece al entorno virtual. El perfil moderno del CI del paquete también verificó reanudación QEMU. El host de laboratorio carecía de acceso a KVM y falta la prueba de altavoces reales.
+
+Con dos vCPU, QEMU capturó 84.442 muestras HDA no nulas, estéreo a 44,1 kHz. El guion agotó 900 segundos sin confirmar una sesión Plasma ni una reproducción dirigida desde PipeWire. La prueba de escritorio permanece abierta. El resultado global de la ISO sigue siendo experimental.
