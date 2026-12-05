@@ -25,6 +25,11 @@ make_package primary "$host"
 make_package foreign "$foreign"
 sha256sum linux-image-*.deb > SHA256SUMS
 [[ $("$repo/scripts/architecture" --select-deb "$work") == "$work/linux-image-fixture-primary.deb" ]]
+cp -- SHA256SUMS SHA256SUMS.download
+[[ $("$repo/scripts/architecture" --select-deb "$work" SHA256SUMS.download) == "$work/linux-image-fixture-primary.deb" ]]
+if "$repo/scripts/architecture" --select-deb "$work" ./SHA256SUMS.download; then exit 1; fi
+ln -s SHA256SUMS.download manifest-link
+if "$repo/scripts/architecture" --select-deb "$work" manifest-link; then exit 1; fi
 if "$repo/scripts/architecture" --check-deb linux-image-fixture-foreign.deb; then exit 1; fi
 make_package duplicate "$host"
 sha256sum linux-image-*.deb > SHA256SUMS

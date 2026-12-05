@@ -2,7 +2,7 @@
 
 El ensamblador Live debe consumir un conjunto de artefactos de una sola compilación. Registra el commit de Kernel-NC, la versión y huella del Linux upstream, la configuración efectiva, el release obtenido de kernelrelease, la arquitectura del ABI, el manifiesto SHA-256 y la referencia a las pruebas. Comprueba el manifiesto obtenido por un canal de confianza antes de extraer archivos.
 
-En Debian, `scripts/architecture --select-deb DIRECTORIO` devuelve el único paquete de imagen para el ABI nativo cuyo contenido aparece en el manifiesto. Rechaza paquetes incompatibles, alterados o ambiguos y no instala nada. `--check-deb PAQUETE` conserva la comprobación de ABI para un archivo seleccionado. Los artefactos cruzados Image y modules.tar.xz se consumen directamente con el firmware adecuado. No deben presentarse como paquetes Debian.
+En Debian, `scripts/architecture --select-deb DIRECTORIO` devuelve el único paquete de imagen para el ABI nativo cuyo contenido aparece en el manifiesto. Rechaza paquetes incompatibles, alterados o ambiguos. Para la RC2 publicada, comprueba los adjuntos con `sha256sum --strict -c SHA256SUMS.download` y usa `scripts/architecture --select-deb DIRECTORIO SHA256SUMS.download` para seleccionar la imagen. `--check-deb PAQUETE` conserva la comprobación de ABI para un archivo seleccionado. Los artefactos cruzados Image y modules.tar.xz se consumen directamente con el firmware adecuado. No deben presentarse como paquetes Debian.
 
 ## Contrato de arranque y recuperación
 
