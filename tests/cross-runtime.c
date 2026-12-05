@@ -2,6 +2,8 @@
 #define _GNU_SOURCE
 #include <arpa/inet.h>
 #include <fcntl.h>
+#include <sched.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -11,6 +13,7 @@
 #include <sys/syscall.h>
 #include <sys/time.h>
 #include <sys/utsname.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 #ifndef EXPECTED_MACHINE
@@ -20,6 +23,53 @@
 #ifndef EXPECTED_MODULE
 #error Define EXPECTED_MODULE
 #endif
+
+static int check_cpu_worker(unsigned int worker, int cpu)
+{
+    static const uint32_t expected[] = { 0xaf3cef9U, 0xebac29ccU };
+    cpu_set_t one;
+    CPU_ZERO(&one);
+    CPU_SET(cpu, &one);
+    if (sched_setaffinity(0, sizeof(one), &one) || sched_getcpu() != cpu)
+        return 1;
+
+    uint32_t data = 0x5a17c9e3U ^ worker;
+    for (unsigned int round = 0; round < 2000000U; round++) {
+        data ^= data << 13;
+        data ^= data >> 17;
+        data ^= data << 5;
+    }
+    return data != expected[worker];
+}
+
+static int check_cpus(void)
+{
+    cpu_set_t available;
+    if (sched_getaffinity(0, sizeof(available), &available) || CPU_COUNT(&available) < 2)
+        return -1;
+
+    pid_t children[2];
+    unsigned int workers = 0;
+    for (int cpu = 0; cpu < CPU_SETSIZE && workers < 2; cpu++) {
+        if (!CPU_ISSET(cpu, &available))
+            continue;
+        pid_t child = fork();
+        if (child == 0)
+            _exit(check_cpu_worker(workers, cpu));
+        if (child < 0)
+            break;
+        children[workers++] = child;
+    }
+
+    int failed = workers != 2;
+    for (unsigned int worker = 0; worker < workers; worker++) {
+        int status;
+        if (waitpid(children[worker], &status, 0) != children[worker] ||
+            !WIFEXITED(status) || WEXITSTATUS(status))
+            failed = 1;
+    }
+    return failed ? -1 : 0;
+}
 
 static int check_memory(void)
 {
@@ -105,7 +155,9 @@ int main(void)
         mount("sysfs", "/sys", "sysfs", 0, NULL)) {
         fprintf(stderr, "KERNEL_NC_CROSS_RUNTIME_FAILED setup\n");
     } else {
-        if (check_memory()) {
+        if (check_cpus()) {
+            fprintf(stderr, "KERNEL_NC_CROSS_RUNTIME_FAILED cpu\n");
+        } else if (check_memory()) {
             fprintf(stderr, "KERNEL_NC_CROSS_RUNTIME_FAILED memory\n");
         } else if (check_storage()) {
             fprintf(stderr, "KERNEL_NC_CROSS_RUNTIME_FAILED storage\n");
