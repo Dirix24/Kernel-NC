@@ -73,7 +73,7 @@ if (( $# == 3 )); then
         exit 1
     fi
     package_name=$(dpkg-deb -f "$package" Package)
-    if [[ ! $package_name =~ ^linux-image-6\.12\.[0-9]+(-rc2-secure|-secure)?-kernel-nc-alpha$ ]]; then
+    if [[ ! $package_name =~ ^linux-image-6\.12\.[0-9]+(-rc[23]-secure|-secure)?-kernel-nc-alpha$ ]]; then
         echo 'KERNEL_NC_PREFLIGHT_PACKAGE se requiere un paquete de imagen Kernel-NC' >&2
         exit 1
     fi
@@ -134,7 +134,7 @@ actual_memory=$(/bin/busybox awk '/^MemTotal:/ {print $2}' /proc/meminfo)
 [ "$actual_cpus" -eq "$expected_cpus" ]
 [ "$actual_memory" -ge "$((expected_memory * 768))" ]
 printf 'KERNEL_NC_RESOURCES_OK vcpus=%s memory_kib=%s\n' "$actual_cpus" "$actual_memory"
-/bin/busybox uname -r | /bin/busybox grep -E '^6\.12\.[0-9]+(-rc2-secure|-secure)?-kernel-nc-alpha$'
+/bin/busybox uname -r | /bin/busybox grep -E '^6\.12\.[0-9]+(-rc[23]-secure|-secure)?-kernel-nc-alpha$'
 load_devices() {
     for module in "$disk_module" "$network_module"; do
         if [ -n "$module" ]; then
