@@ -54,7 +54,7 @@ jobs:
       - run: |
           apt-get update
           read -r -a extra <<< "$EXTRA_PACKAGES"
-          apt-get install -y --no-install-recommends git ca-certificates curl gnupg xz-utils zstd \
+          apt-get install -y --no-install-recommends git ca-certificates curl gnupg xz-utils zstd bsdextrautils \
             "gcc-$TOOLS" "libc6-dev-$CROSS_LIBC-cross" build-essential bc bison flex \
             libssl-dev libelf-dev dwarves cpio kmod perl "${extra[@]}"
       - uses: actions/checkout@v4
@@ -74,7 +74,7 @@ jobs:
             firmware=(-cpu la464 -bios "$FIRMWARE")
           fi
           timeout 240 "qemu-system-$EMULATOR" -M "$BOARD" "${firmware[@]}" -m 2048 -smp 2 \
-            -nographic -no-reboot -kernel "$out/Image" -initrd "$out/initramfs.cpio" \
+            -nographic -vga none -nic none -no-reboot -kernel "$out/Image" -initrd "$out/initramfs.cpio" \
             -append "console=$UART" | tee "$out/qemu.log"
           tr -d '\r' < "$out/qemu.log" | grep -Fx "KERNEL_NC_CROSS_OK $MACHINE $(cat "$out/kernelrelease")"
           (cd "$out" && sha256sum initramfs.cpio qemu.log >> SHA256SUMS)
