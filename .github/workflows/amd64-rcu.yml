@@ -45,7 +45,11 @@ jobs:
           fi
           {
             printf 'Caso: %s\n' "$AFFINITY"
-            cat /sys/fs/cgroup/cpu.max
+            if [[ -r /sys/fs/cgroup/cpu.max ]]; then
+              cat /sys/fs/cgroup/cpu.max
+            else
+              printf 'El runner no expone el límite cpu.max de cgroup v2\n'
+            fi
             taskset -pc "$$"
             printf 'Comando: %s\n' "${command[*]}"
           } | tee rcu-environment.log
