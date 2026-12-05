@@ -21,3 +21,10 @@
 - Flujo para construir paquetes Debian, generar sumas SHA-256 y probar el arranque en QEMU.
 - Comprobación en CI de SHA-256, arquitectura y coincidencia de la imagen con el paquete Debian.
 - Prueba en QEMU de carga de módulos VirtIO, escritura y lectura en ext4 y conectividad con la puerta de enlace virtual.
+
+## Validación Universal de diciembre de 2026
+
+- Perfiles de arranque x86 de 32 bits y ARM32 integrados.
+- Pruebas ext4, VirtIO TCP y carga de veth para ARM64 y RISC-V.
+- Selección de paquete Debian por ABI nativa y verificación del manifiesto.
+- Verificación de RC2 a partir del artefacto AMD64 que completó dos horas de resistencia.

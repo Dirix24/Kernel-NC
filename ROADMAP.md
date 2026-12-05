@@ -8,3 +8,7 @@
 6. **Integración**. Mantener MAJIX OS como prueba experimental independiente. Documentar la futura integración con Ruist OS y los requisitos de medios con binarios separados por arquitectura.
 
 Consulta los [resultados actuales](docs/arquitecturas.md) y los [criterios de aceptación pendientes](docs/pendientes.md).
+
+## Próximas validaciones Universal
+
+Completar pSeries y LoongArch64 EFI, ampliar las pruebas de dispositivos en x86 y ARM32 y obtener registros físicos. MIPS, MIPS64 y S390x requieren fragmentos Kconfig, compiladores, formato de imagen y plataforma QEMU propios.
