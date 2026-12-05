@@ -3,6 +3,7 @@
 #include <arpa/inet.h>
 #include <fcntl.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/mount.h>
 #include <sys/reboot.h>
@@ -15,6 +16,27 @@
 #ifndef EXPECTED_MACHINE
 #error Define EXPECTED_MACHINE
 #endif
+
+#ifndef EXPECTED_MODULE
+#error Define EXPECTED_MODULE
+#endif
+
+static int check_memory(void)
+{
+    const size_t size = 16U * 1024U * 1024U;
+    void *allocation = malloc(size);
+    if (!allocation)
+        return -1;
+
+    volatile unsigned char *memory = allocation;
+    for (size_t i = 0; i < size; i++)
+        memory[i] = (unsigned char)((i >> 12) ^ i);
+    int failed = 0;
+    for (size_t i = 0; i < size; i++)
+        failed |= memory[i] != (unsigned char)((i >> 12) ^ i);
+    free(allocation);
+    return failed ? -1 : 0;
+}
 
 static int check_file(const char *path, const char *expected)
 {
@@ -67,12 +89,12 @@ static int check_network(void)
 
 static int check_module(void)
 {
-    int fd = open("/veth.ko", O_RDONLY);
+    int fd = open("/probe.ko", O_RDONLY);
     if (fd < 0)
         return -1;
     long result = syscall(SYS_finit_module, fd, "", 0);
     close(fd);
-    return result || access("/sys/module/veth", F_OK) ? -1 : 0;
+    return result || access("/sys/module/" EXPECTED_MODULE, F_OK) ? -1 : 0;
 }
 
 int main(void)
@@ -83,7 +105,9 @@ int main(void)
         mount("sysfs", "/sys", "sysfs", 0, NULL)) {
         fprintf(stderr, "KERNEL_NC_CROSS_RUNTIME_FAILED setup\n");
     } else {
-        if (check_storage()) {
+        if (check_memory()) {
+            fprintf(stderr, "KERNEL_NC_CROSS_RUNTIME_FAILED memory\n");
+        } else if (check_storage()) {
             fprintf(stderr, "KERNEL_NC_CROSS_RUNTIME_FAILED storage\n");
         } else if (check_network()) {
             fprintf(stderr, "KERNEL_NC_CROSS_RUNTIME_FAILED network\n");
