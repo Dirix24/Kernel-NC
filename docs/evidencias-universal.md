@@ -21,3 +21,5 @@ Base común Linux 6.12.120 LTS. Las pruebas siguientes se realizaron en QEMU. Pa
 - ARM32, SHA-256 del ZIP `f63d6e10fbc7a19f93d27085d186ae6b015a8573edd85fb1b679dd3e003d6706`. [CI](https://github.com/Dirix24/Kernel-NC/actions/runs/47512309744).
 
 Continúan abiertas la validación física, la operación de claves de distribución y la investigación del aviso RCU previo. Los ensayos TCG breves de caracterización no establecen su causa. [Caracterización RCU](https://github.com/Dirix24/Kernel-NC/actions/runs/47515361118).
+
+[Manifiestos internos de los artefactos experimentales](manifiestos-universal.md).
