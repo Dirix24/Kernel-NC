@@ -25,17 +25,28 @@ if [[ -s $root/depmod.log ]]; then
     exit 1
 fi
 
-builtin=(i915 snd_hda_intel e1000e r8169 ahci xhci_pci usb_storage)
+builtin=(i915 e1000e r8169 ahci xhci_pci usb_storage)
 modules=(amdgpu nouveau iwlwifi iwldvm iwlmvm rtw88_8822ce rtw89_8852be mt7921e ath9k
          btusb snd_usb_audio snd_hda_codec_realtek snd_hda_codec_hdmi
          rt2800pci rtsx_pci rtsx_pci_sdmmc igc nvme uas virtio_blk virtio_net)
+if [[ $release == *-rc2-secure-kernel-nc-alpha ]]; then
+    builtin+=(snd_hda_intel)
+else
+    modules+=(snd_hda_intel snd_hda_codec_generic snd_hda_codec_analog)
+fi
 for driver in "${builtin[@]}"; do
-    [[ $(modinfo -b "$root" -k "$release" -F filename "$driver") == '(builtin)' ]]
+    if [[ $(modinfo -b "$root" -k "$release" -F filename "$driver") != '(builtin)' ]]; then
+        printf 'Se esperaba un controlador integrado: %s\n' "$driver" >&2
+        exit 1
+    fi
     printf 'builtin\t%s\n' "$driver"
 done
 for driver in "${modules[@]}"; do
     path=$(modinfo -b "$root" -k "$release" -F filename "$driver")
-    [[ $path == "$root/"* && -s $path ]]
+    if [[ $path != "$root/"* || ! -s $path ]]; then
+        printf 'Se esperaba un módulo en el paquete: %s\n' "$driver" >&2
+        exit 1
+    fi
     dependencies=$(modprobe -C /dev/null -d "$root" -S "$release" --show-depends "$driver")
     awk -v expected="insmod $path" '
         { sub(/[[:space:]]+$/, "") }
