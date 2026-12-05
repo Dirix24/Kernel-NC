@@ -7,3 +7,5 @@ Conserva SPDX, atribuciones y licencias. El repositorio incluye configuraciones,
 ## Evidencia para un perfil de arquitectura
 
 Adjunta el manifiesto SHA-256, la configuración efectiva, la versión y los argumentos de QEMU, y la consola. Indica si el resultado acredita compilación, arranque, funcionamiento virtual o hardware físico. Reutiliza el artefacto verificado para pruebas adicionales cuando su contenido sea suficiente.
+
+Para cambios de audio, conserva la identidad del kernel y del medio Live, y registra por separado la enumeración PCI, el códec asociado, las tarjetas ALSA, PCM y la sesión de audio. Un resultado QEMU requiere la configuración de dispositivos para poder reproducirse.

@@ -12,3 +12,5 @@ Consulta los [resultados actuales](docs/arquitecturas.md) y los [criterios de ac
 ## Próximas validaciones Universal
 
 Ampliar la cobertura de dispositivos de los seis perfiles cruzados y obtener registros físicos. Ya se verificaron el arranque en pSeries y EFI LoongArch64, la memoria, el almacenamiento, la red y la carga de módulos en QEMU. MIPS, MIPS64 y S390x requieren fragmentos Kconfig, compiladores, formato de imagen y plataforma QEMU propios.
+
+La prioridad AMD64 es verificar el candidato HDA con módulo de códec cargado automáticamente, registro de PCM, arranque de MAJIX y resistencia del binario exacto. Completa después la comprobación física de altavoces, micrófonos, HDMI y reanudación.

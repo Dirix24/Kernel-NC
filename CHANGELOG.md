@@ -28,3 +28,6 @@
 - Pruebas ext4, VirtIO TCP y carga de veth para ARM64 y RISC-V.
 - Selección de paquete Debian por ABI nativa y verificación del manifiesto.
 - Verificación de RC2 a partir del artefacto AMD64 que completó dos horas de resistencia.
+
+- Se añadieron comprobaciones de afinidad y cálculo en dos vCPU para las seis imágenes experimentales, usando sus artefactos existentes.
+- Se documentaron la causa del fallo HDA reproducido en RC2 y la comparación física con Debian.
