@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-2.0-only
+set -euo pipefail
+
+case $(uname -m) in
+    x86_64) platform=amd64 ;;
+    i?86) platform=x86 ;;
+    aarch64) platform=arm64 ;;
+    armv[5-8]l) platform=arm32 ;;
+    riscv64) platform=riscv64 ;;
+    ppc|ppc64|ppc64le) platform=powerpc ;;
+    loongarch64) platform=loongarch64 ;;
+    *) echo 'Arquitectura de kernel no reconocida' >&2; exit 1 ;;
+esac
+if [[ ${1:-} == --check-deb && $# == 2 ]]; then
+    host=$(dpkg --print-architecture)
+    package=$(dpkg-deb -f "$2" Architecture)
+    [[ $package == "$host" ]] || {
+        printf 'Paquete %s incompatible con Debian %s\n' "$package" "$host" >&2
+        exit 1
+    }
+else
+    (( $# == 0 )) || exit 2
+fi
+printf '%s\n' "$platform"

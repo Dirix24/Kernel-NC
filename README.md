@@ -1,5 +1,7 @@
 # Kernel-NC
 
+Kernel-NC Universal comparte la base Linux LTS y las herramientas, con binarios independientes por plataforma. Consulta la [matriz de arquitecturas y estados](docs/arquitecturas.md), las pautas para [contribuir](CONTRIBUTING.md) y el [canal de seguridad](SECURITY.md). La futura integración con Ruist OS sigue pendiente.
+
 Kernel-NC es una variante experimental de Linux mantenida por Dirix24. Su objetivo es ofrecer un kernel verificable para medios Live y sistemas instalables, con control explícito de la configuración, los módulos, el arranque y la recuperación. AMD64 es el objetivo implementado. El código upstream se descarga y verifica antes de compilar.
 
 ## Arquitectura
