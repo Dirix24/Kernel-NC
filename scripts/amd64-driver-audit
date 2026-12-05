@@ -24,10 +24,10 @@ printf 'Kernel auditado: %s\n' "$release"
 printf 'Aviso: el catálogo de firmware por módulo puede abarcar varios dispositivos.\n'
 for family in storage graphics audio wifi bluetooth ethernet; do
     case "$family" in
-        storage) drivers=(ahci nvme xhci_pci usb_storage uas virtio_blk) ;;
+        storage) drivers=(ahci nvme xhci_pci usb_storage uas virtio_blk rtsx_pci rtsx_pci_sdmmc) ;;
         graphics) drivers=(i915 amdgpu nouveau) ;;
-        audio) drivers=(snd_hda_intel snd_usb_audio) ;;
-        wifi) drivers=(iwlwifi iwlmvm iwldvm ath9k ath10k_pci rtw88_8822ce rtw89_8852be mt7921e) ;;
+        audio) drivers=(snd_hda_intel snd_hda_codec_realtek snd_hda_codec_hdmi snd_usb_audio) ;;
+        wifi) drivers=(iwlwifi iwlmvm iwldvm ath9k ath10k_pci rtw88_8822ce rtw89_8852be mt7921e rt2800pci) ;;
         bluetooth) drivers=(btusb bluetooth) ;;
         ethernet) drivers=(e1000e r8169 igc virtio_net) ;;
     esac
