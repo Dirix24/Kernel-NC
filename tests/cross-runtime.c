@@ -1,0 +1,99 @@
+// SPDX-License-Identifier: GPL-2.0-only
+#define _GNU_SOURCE
+#include <arpa/inet.h>
+#include <fcntl.h>
+#include <stdio.h>
+#include <string.h>
+#include <sys/mount.h>
+#include <sys/reboot.h>
+#include <sys/socket.h>
+#include <sys/syscall.h>
+#include <sys/time.h>
+#include <sys/utsname.h>
+#include <unistd.h>
+
+#ifndef EXPECTED_MACHINE
+#error Define EXPECTED_MACHINE
+#endif
+
+static int check_file(const char *path, const char *expected)
+{
+    char content[64];
+    int fd = open(path, O_RDONLY);
+    if (fd < 0)
+        return -1;
+    ssize_t count = read(fd, content, sizeof(content));
+    close(fd);
+    return count == (ssize_t)strlen(expected) && !memcmp(content, expected, count) ? 0 : -1;
+}
+
+static int check_storage(void)
+{
+    static const char payload[] = "kernel-nc-guest-write\n";
+    if (mount("/dev/vda", "/disk", "ext4", 0, NULL) ||
+        check_file("/disk/probe", "kernel-nc-host-fixture\n"))
+        return -1;
+    int fd = open("/disk/guest", O_WRONLY | O_CREAT | O_EXCL, 0600);
+    if (fd < 0)
+        return -1;
+    int failed = write(fd, payload, sizeof(payload) - 1) != sizeof(payload) - 1 || fsync(fd);
+    if (close(fd) || failed || umount("/disk") ||
+        mount("/dev/vda", "/disk", "ext4", MS_RDONLY, NULL) ||
+        check_file("/disk/guest", payload) || umount("/disk"))
+        return -1;
+    return 0;
+}
+
+static int check_network(void)
+{
+    static const char payload[] = "kernel-nc-virtio\n";
+    struct sockaddr_in peer = { .sin_family = AF_INET, .sin_port = htons(19000) };
+    struct timeval limit = { .tv_sec = 10 };
+    char response[sizeof(payload) - 1];
+    if (inet_pton(AF_INET, "10.0.2.100", &peer.sin_addr) != 1)
+        return -1;
+    int fd = socket(AF_INET, SOCK_STREAM, 0);
+    if (fd < 0)
+        return -1;
+    int failed = setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &limit, sizeof(limit)) ||
+                 setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &limit, sizeof(limit)) ||
+                 connect(fd, (struct sockaddr *)&peer, sizeof(peer)) ||
+                 send(fd, payload, sizeof(payload) - 1, MSG_NOSIGNAL) != sizeof(payload) - 1 ||
+                 recv(fd, response, sizeof(response), MSG_WAITALL) != sizeof(response) ||
+                 memcmp(response, payload, sizeof(response));
+    close(fd);
+    return failed ? -1 : 0;
+}
+
+static int check_module(void)
+{
+    int fd = open("/veth.ko", O_RDONLY);
+    if (fd < 0)
+        return -1;
+    long result = syscall(SYS_finit_module, fd, "", 0);
+    close(fd);
+    return result || access("/sys/module/veth", F_OK) ? -1 : 0;
+}
+
+int main(void)
+{
+    struct utsname identity;
+    if (uname(&identity) || strcmp(identity.machine, EXPECTED_MACHINE) ||
+        mount("devtmpfs", "/dev", "devtmpfs", 0, NULL) ||
+        mount("sysfs", "/sys", "sysfs", 0, NULL)) {
+        fprintf(stderr, "KERNEL_NC_CROSS_RUNTIME_FAILED setup\n");
+    } else {
+        if (check_storage()) {
+            fprintf(stderr, "KERNEL_NC_CROSS_RUNTIME_FAILED storage\n");
+        } else if (check_network()) {
+            fprintf(stderr, "KERNEL_NC_CROSS_RUNTIME_FAILED network\n");
+        } else if (check_module()) {
+            fprintf(stderr, "KERNEL_NC_CROSS_RUNTIME_FAILED module\n");
+        } else {
+            printf("KERNEL_NC_CROSS_RUNTIME_OK %s %s\n", identity.machine, identity.release);
+        }
+    }
+    fflush(stdout);
+    sync();
+    return reboot(RB_POWER_OFF);
+}

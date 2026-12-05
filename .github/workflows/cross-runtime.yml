@@ -1,0 +1,85 @@
+name: ARM64 y RISC-V almacenamiento, red y módulos
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'tests/cross-runtime.c'
+      - '.github/workflows/cross-runtime.yml'
+permissions:
+  actions: read
+  contents: read
+jobs:
+  runtime:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            machine: aarch64
+            tools: aarch64-linux-gnu
+            uart: ttyAMA0
+            boot: '-cpu cortex-a57'
+            manifest: cd2d2af3c3900236b7d138a466f070de7897a6f1f7322b6fed301cad475c1c7c
+          - arch: riscv64
+            machine: riscv64
+            tools: riscv64-linux-gnu
+            uart: ttyS0
+            boot: '-bios default'
+            manifest: c97e429232c72d8356e652da1dda5f5e8f4402d393aee8f240336a324120e8
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      PLATFORM: ${{ matrix.arch }}
+      MACHINE: ${{ matrix.machine }}
+      TOOLS: ${{ matrix.tools }}
+      UART: ${{ matrix.uart }}
+      BOOT: ${{ matrix.boot }}
+      MANIFEST_HASH: ${{ matrix.manifest }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47509141367
+          name: kernel-nc-${{ matrix.arch }}-experimental
+          path: reference
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends "gcc-$TOOLS" "libc6-dev-${PLATFORM}-cross" cpio e2fsprogs qemu-system-arm qemu-system-misc
+      - name: Validar E/S y cargar un módulo del artefacto existente
+        shell: bash
+        run: |
+          set -o pipefail
+          out="$PWD/reference/cross-$PLATFORM"
+          printf '%s  %s\n' "$MANIFEST_HASH" "$out/SHA256SUMS" | sha256sum --strict -c -
+          (cd "$out" && sha256sum --strict -c SHA256SUMS)
+          root=$(mktemp -d)
+          disk=$(mktemp -d)
+          mkdir -p "$root"/{dev,sys,disk}
+          sudo mknod "$root/dev/console" c 5 1
+          module=$(tar -tJf "$out/modules.tar.xz" | awk '/\/veth\.ko$/ {print}')
+          test -n "$module"
+          tar -xOJf "$out/modules.tar.xz" "$module" > "$root/veth.ko"
+          "$TOOLS-gcc" -static -O2 -Wall -Wextra -Werror -DEXPECTED_MACHINE=\"$MACHINE\" tests/cross-runtime.c -o "$root/init"
+          (cd "$root"; find . -print0 | cpio --null -o -H newc --owner=0:0) > "$out/runtime.cpio"
+          printf 'kernel-nc-host-fixture\n' > "$disk/probe"
+          truncate -s 64M "$out/runtime.ext4"
+          mkfs.ext4 -q -F -d "$disk" "$out/runtime.ext4"
+          read -r -a boot <<< "$BOOT"
+          timeout 150 "qemu-system-$MACHINE" -M virt "${boot[@]}" -m 1024 -smp 2 \
+            -nographic -no-reboot -kernel "$out/Image" -initrd "$out/runtime.cpio" \
+            -drive if=none,id=disk,format=raw,file="$out/runtime.ext4" -device virtio-blk-pci,drive=disk \
+            -netdev 'user,id=net,restrict=on,guestfwd=tcp:10.0.2.100:19000-cmd:/bin/cat' -device virtio-net-pci,netdev=net \
+            -append "console=$UART ip=dhcp" | tee "$out/runtime.log"
+          tr -d '\r' < "$out/runtime.log" | grep -Fx "KERNEL_NC_CROSS_RUNTIME_OK $MACHINE $(cat "$out/kernelrelease")"
+          e2fsck -fn "$out/runtime.ext4"
+          (cd "$out" && sha256sum Image runtime.cpio runtime.ext4 runtime.log > RUNTIME-SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: runtime-${{ matrix.arch }}-existing-image
+          path: reference/cross-*/runtime.log
+      - uses: actions/upload-artifact@v4
+        with:
+          name: runtime-${{ matrix.arch }}-manifest
+          path: reference/cross-*/RUNTIME-SHA256SUMS
