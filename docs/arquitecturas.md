@@ -7,8 +7,8 @@
 | RISC-V 64 | Perfil QEMU virt | Image y módulos compilados, SHA-256 verificado, arranque con OpenSBI e identidad riscv64 aprobados. Hardware físico pendiente. |
 | x86 32 | Experimental | Compilación cruzada y arranque básico en QEMU. |
 | ARM32 | Experimental | Compilación cruzada y arranque básico en QEMU. |
-| PowerPC | Pendiente | Sin compilación ni arranque de Kernel-NC. |
-| LoongArch 64 | Pendiente | Sin compilación ni arranque de Kernel-NC. |
+| POWER ppc64le | Experimental | Arranque pSeries y comprobaciones de memoria, ext4, TCP y módulos en QEMU. |
+| LoongArch64 | Experimental | Arranque EFI y comprobaciones de memoria, ext4, TCP y módulos en QEMU. |
 
 La [ejecución cruzada](https://github.com/Dirix24/Kernel-NC/actions/runs/47509141367) usó el commit `fd81d24c4319583fe53b9adffed3194e628f6029`.
 
