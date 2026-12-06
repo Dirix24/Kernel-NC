@@ -1,4 +1,10 @@
-# Kernel-NC Universal
+# Kernel-NC Universal · POWER ppc64le / pSeries
+
+Usa powerpc64le-linux-gnu con Open Firmware. Image es un ELF vmlinux.
+
+Uses powerpc64le-linux-gnu with Open Firmware. Image is a vmlinux ELF.
+
+[Guía específica / Platform guide](architectures/powerpc/README.md) · [main](https://github.com/Dirix24/Kernel-NC/tree/main) · [develop](https://github.com/Dirix24/Kernel-NC/tree/develop)
 
 [Español](#español) · [English](#english) · [Descargas / Releases](https://github.com/Dirix24/Kernel-NC/releases)
 
