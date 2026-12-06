@@ -16,4 +16,4 @@ AMD64 Debian packages and a secure profile. RC3 CI verified OVMF Secure Boot, lo
 
 From the repository root, build with `scripts/build secure-deb` after installing the dependencies in the [build guide](../../docs/guia.md). Verify the SHA-256 manifest before use. Verify the signed profile and package manifest. Install only in a test environment first and keep the previous Debian kernel and boot entry. Linux drivers are selected through the module and firmware infrastructure.
 
-[Platform branch](https://github.com/Dirix24/Kernel-NC/tree/amd64) · [Universal README](../../README.md) · [Development](https://github.com/Dirix24/Kernel-NC/tree/develop) · [Evidence and downloads](../../docs/evidencias-universal.md) · [License](../../COPYING)
+[Platform branch](https://github.com/Dirix24/Kernel-NC/tree/amd64) · [Universal README](https://github.com/Dirix24/Kernel-NC/tree/main) · [Development](https://github.com/Dirix24/Kernel-NC/tree/develop) · [Evidence and downloads](../../docs/evidencias-universal.md) · [License](../../COPYING)
