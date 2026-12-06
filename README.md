@@ -1,4 +1,10 @@
-# Kernel-NC Universal
+# Kernel-NC Universal · AArch64 / QEMU virt
+
+Usa Cortex-A57 y aarch64-linux-gnu. Las placas necesitan su DTB y firmware.
+
+Uses Cortex-A57 and aarch64-linux-gnu. Physical boards require matching firmware and a DTB.
+
+[Guía específica / Platform guide](architectures/arm64/README.md) · [main](https://github.com/Dirix24/Kernel-NC/tree/main) · [develop](https://github.com/Dirix24/Kernel-NC/tree/develop)
 
 [Español](#español) · [English](#english) · [Descargas / Releases](https://github.com/Dirix24/Kernel-NC/releases)
 
