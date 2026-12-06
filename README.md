@@ -1,4 +1,10 @@
-# Kernel-NC Universal
+# Kernel-NC Universal · RISC-V 64 / QEMU virt
+
+Usa OpenSBI y riscv64-linux-gnu. Comprueba el firmware y DTB de cada placa.
+
+Uses OpenSBI and riscv64-linux-gnu. Check firmware and DTB support for the target board.
+
+[Guía específica / Platform guide](architectures/riscv64/README.md) · [main](https://github.com/Dirix24/Kernel-NC/tree/main) · [develop](https://github.com/Dirix24/Kernel-NC/tree/develop)
 
 [Español](#español) · [English](#english) · [Descargas / Releases](https://github.com/Dirix24/Kernel-NC/releases)
 
