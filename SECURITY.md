@@ -15,3 +15,5 @@ El [candidato de actualización LTS](https://www.kernel.org/pub/linux/kernel/v6.
 Verifica el manifiesto del artefacto y su procedencia. Usa claves de laboratorio en CI y una cadena autorizada en equipos reales. Mantén la recuperación Debian disponible.
 
 Verify the artifact manifest and provenance. Use laboratory keys in CI and an authorized boot chain on physical hardware. Keep Debian recovery available.
+
+For confidential reports, use GitHub’s private vulnerability reporting if available or request a private channel from the maintainer. Provide version, commit, package hash and affected profile. Keep private keys, credentials and personal information out of public issues, workflow logs and artifacts.
