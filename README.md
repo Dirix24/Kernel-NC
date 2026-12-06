@@ -1,4 +1,10 @@
-# Kernel-NC Universal
+# Kernel-NC Universal · ARMv7 hard-float / QEMU virt
+
+Usa Cortex-A15 y arm-linux-gnueabihf. Image es zImage. Las pruebas PCI usan recursos bajo 4 GiB.
+
+Uses Cortex-A15 and arm-linux-gnueabihf. Image is a zImage. PCI tests use resources below 4 GiB.
+
+[Guía específica / Platform guide](architectures/arm32/README.md) · [main](https://github.com/Dirix24/Kernel-NC/tree/main) · [develop](https://github.com/Dirix24/Kernel-NC/tree/develop)
 
 [Español](#español) · [English](#english) · [Descargas / Releases](https://github.com/Dirix24/Kernel-NC/releases)
 
