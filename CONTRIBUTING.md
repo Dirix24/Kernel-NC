@@ -9,3 +9,9 @@ Conserva SPDX, atribuciones y licencias. El repositorio incluye configuraciones,
 Adjunta el manifiesto SHA-256, la configuración efectiva, la versión y los argumentos de QEMU, y la consola. Indica si el resultado acredita compilación, arranque, funcionamiento virtual o hardware físico. Reutiliza el artefacto verificado para pruebas adicionales cuando su contenido sea suficiente.
 
 Para cambios de audio, conserva la identidad del kernel y del medio Live, y registra por separado la enumeración PCI, el códec asociado, las tarjetas ALSA, PCM y la sesión de audio. Un resultado QEMU requiere la configuración de dispositivos para poder reproducirse.
+
+## Actualización / Update
+
+Consulta el [flujo de ramas](docs/ramas.md), aporta logs vinculados al SHA-256 y distingue configuración, funcionamiento virtual y validación física.
+
+Follow the [branch workflow](docs/ramas.md), tie logs to artifact checksums and distinguish configuration, virtual functionality and physical validation.
