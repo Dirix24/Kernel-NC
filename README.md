@@ -1,4 +1,10 @@
-# Kernel-NC Universal
+# Kernel-NC Universal · x86-64 Intel/AMD
+
+Paquetes Debian AMD64 y perfil seguro. El CI de RC3 verificó Secure Boot con OVMF, Lockdown, firma de módulos, HDA virtual y recuperación Debian. La raíz Live con cuatro vCPU registró un bloqueo RCU intermitente; faltan un escritorio visible y audio físico del ASUS.
+
+AMD64 Debian packages and a secure profile. RC3 CI verified OVMF Secure Boot, lockdown, module signing, virtual HDA and Debian recovery. The four-vCPU Live boot hit an intermittent RCU stall. A visible desktop and physical ASUS audio remain pending.
+
+[Guía específica / Platform guide](architectures/amd64/README.md) · [main](https://github.com/Dirix24/Kernel-NC/tree/main) · [develop](https://github.com/Dirix24/Kernel-NC/tree/develop)
 
 [Español](#español) · [English](#english) · [Descargas / Releases](https://github.com/Dirix24/Kernel-NC/releases)
 
