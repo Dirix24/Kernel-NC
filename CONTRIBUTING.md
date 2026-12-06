@@ -1,6 +1,6 @@
 # Contribuir a Kernel-NC
 
-Trabaja desde main y abre un PR por cambio comprobable. Indica la arquitectura, los requisitos de Kconfig y las pruebas afectadas. Revisa la configuración efectiva tras olddefconfig. Adjunta el commit, SHA-256, versión del compilador, configuración y registros de ejecución. Distingue compilación, ejecución virtual y hardware físico.
+Para un cambio general, parte de `develop`. Para un cambio específico, parte de la rama de plataforma. Abre un PR por cambio comprobable y sigue el [flujo de ramas](docs/ramas.md). Indica la arquitectura, los requisitos de Kconfig y las pruebas afectadas. Revisa la configuración efectiva tras olddefconfig. Adjunta el commit, SHA-256, versión del compilador, configuración y registros de ejecución. Distingue compilación, ejecución virtual y hardware físico.
 
 Conserva SPDX, atribuciones y licencias. El repositorio incluye configuraciones, scripts, parches y el identificador de la fuente upstream necesaria para construir los binarios. No añadas firmware sin revisar sus condiciones de redistribución, ni adjuntes claves privadas o identificadores personales.
 

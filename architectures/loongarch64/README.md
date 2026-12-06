@@ -20,4 +20,4 @@ Uses loongarch64-linux-gnu, la464 and Debian EFI firmware. Image is a compressed
 
 From the repository root, build with `scripts/build-cross loongarch64 NEW_DIRECTORY` after installing the dependencies in the [build guide](../../docs/guia.md). Verify the SHA-256 manifest before use. The cross profile passed two-vCPU, memory, ext4, VirtIO TCP and module checks in QEMU. Use the architecture-specific image and modules with the matching firmware and bootloader. Physical and secure distribution validation remain pending.
 
-[Platform branch](https://github.com/Dirix24/Kernel-NC/tree/loongarch64) · [Universal README](../../README.md) · [Development](https://github.com/Dirix24/Kernel-NC/tree/develop) · [Evidence and downloads](../../docs/evidencias-universal.md) · [License](../../COPYING)
+[Platform branch](https://github.com/Dirix24/Kernel-NC/tree/loongarch64) · [Universal README](https://github.com/Dirix24/Kernel-NC/tree/main) · [Development](https://github.com/Dirix24/Kernel-NC/tree/develop) · [Evidence and downloads](../../docs/evidencias-universal.md) · [License](../../COPYING)
