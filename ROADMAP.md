@@ -20,3 +20,5 @@ La prioridad AMD64 es verificar el candidato HDA con módulo de códec cargado a
 Antes de reconsiderar RC3, prueba la ISO completa con KVM, un escritorio Plasma visible y audio real. Cada perfil cruzado debe ampliar la validación física por plataforma.
 
 Before reconsidering RC3, validate the full ISO on KVM, a visible Plasma session and physical audio. Expand cross-profile hardware coverage per platform.
+
+Mantener la integración con MAJIX OS y Ruist OS mediante el contrato de paquetes y arranque. La compatibilidad prevista se promueve a verificada al reproducirla sobre un artefacto identificado. / Maintain the package and boot integration contract for downstream distributions. Promote intended compatibility only when an identified artifact has reproduced it.
