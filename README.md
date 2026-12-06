@@ -1,4 +1,10 @@
-# Kernel-NC Universal
+# Kernel-NC Universal · Develop
+
+Rama de desarrollo general. Abre un PR desde una rama temporal, aporta comprobaciones y promueve los cambios revisados a `main`. Los cambios de plataforma conservan sus guías y configuraciones específicas.
+
+General development branch. Open a PR from a temporary branch, attach verification and promote reviewed changes to `main`. Keep platform changes in their own guides and profiles.
+
+[Flujo de desarrollo / Development workflow](docs/ramas.md) · [Contribuir / Contributing](CONTRIBUTING.md)
 
 [Español](#español) · [English](#english) · [Descargas / Releases](https://github.com/Dirix24/Kernel-NC/releases)
 
