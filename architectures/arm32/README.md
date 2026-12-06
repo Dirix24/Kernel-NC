@@ -11,3 +11,11 @@ El perfil inicial usa multi_v7_defconfig y ARMv7 hard-float en QEMU virt con Cor
 Se aprobaron dos vCPU, memoria, ext4, eco TCP VirtIO y `qrtr`. QEMU expone los recursos PCI bajo 4 GiB.
 
 [Matriz, artefactos y SHA-256](../../docs/evidencias-universal.md).
+
+## English
+
+Uses Cortex-A15 and arm-linux-gnueabihf. Image is a zImage. PCI tests use resources below 4 GiB.
+
+From the repository root, build with `scripts/build-cross arm32 NEW_DIRECTORY` after installing the dependencies in the [build guide](../../docs/guia.md). Verify the SHA-256 manifest before use. The cross profile passed two-vCPU, memory, ext4, VirtIO TCP and module checks in QEMU. Use the architecture-specific image and modules with the matching firmware and bootloader. Physical and secure distribution validation remain pending.
+
+[Platform branch](https://github.com/Dirix24/Kernel-NC/tree/arm32) · [Universal README](../../README.md) · [Development](https://github.com/Dirix24/Kernel-NC/tree/develop) · [Evidence and downloads](../../docs/evidencias-universal.md) · [License](../../COPYING)

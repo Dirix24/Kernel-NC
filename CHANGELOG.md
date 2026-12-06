@@ -31,3 +31,9 @@
 
 - Se añadieron comprobaciones de afinidad y cálculo en dos vCPU para las seis imágenes experimentales, usando sus artefactos existentes.
 - Se documentaron la causa del fallo HDA reproducido en RC2 y la comparación física con Debian.
+
+## Actualización / Update
+
+Se organizaron las portadas bilingües de las ramas permanentes y se documentó su sincronización. RC3 conserva su condición experimental y la evidencia del bloqueo RCU.
+
+Added bilingual landing pages for permanent branches and documented synchronization. RC3 retains its experimental status and RCU incident evidence.

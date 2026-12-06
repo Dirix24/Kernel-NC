@@ -9,3 +9,9 @@ Las imágenes antiguas se preservan como evidencia y quedan sujetas a su estado 
 Comprueba el SHA-256 del paquete y la procedencia CI antes de validar una versión. El alcance de Secure Boot y firma de módulos se documenta por plataforma. Las claves efímeras del laboratorio solo se autorizan en el firmware virtual correspondiente.
 
 El [candidato de actualización LTS](https://www.kernel.org/pub/linux/kernel/v6.x/stable-review/) se revisa antes de adoptar una versión publicada. La base sigue siendo Linux 6.12.120; la revisión de 6.12.121 incluye cambios en HDA, ACPI, OverlayFS y RCU, cuya presencia no acredita que resuelvan los avisos locales.
+
+## Actualización / Update
+
+Verifica el manifiesto del artefacto y su procedencia. Usa claves de laboratorio en CI y una cadena autorizada en equipos reales. Mantén la recuperación Debian disponible.
+
+Verify the artifact manifest and provenance. Use laboratory keys in CI and an authorized boot chain on physical hardware. Keep Debian recovery available.

@@ -14,3 +14,9 @@ Consulta los [resultados actuales](docs/arquitecturas.md) y los [criterios de ac
 Ampliar la cobertura de dispositivos de los seis perfiles cruzados y obtener registros físicos. Ya se verificaron el arranque en pSeries y EFI LoongArch64, la memoria, el almacenamiento, la red y la carga de módulos en QEMU. MIPS, MIPS64 y S390x requieren fragmentos Kconfig, compiladores, formato de imagen y plataforma QEMU propios.
 
 La prioridad AMD64 es verificar el candidato HDA con módulo de códec cargado automáticamente, registro de PCM, arranque de MAJIX y resistencia del binario exacto. Completa después la comprobación física de altavoces, micrófonos, HDMI y reanudación.
+
+## Actualización / Update
+
+Antes de reconsiderar RC3, prueba la ISO completa con KVM, un escritorio Plasma visible y audio real. Cada perfil cruzado debe ampliar la validación física por plataforma.
+
+Before reconsidering RC3, validate the full ISO on KVM, a visible Plasma session and physical audio. Expand cross-profile hardware coverage per platform.
