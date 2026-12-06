@@ -1,4 +1,10 @@
-# Kernel-NC Universal
+# Kernel-NC Universal · i686 / QEMU pc
+
+Usa i686-linux-gnu e Image en formato bzImage para BIOS. CPU mínima y validación física pendientes.
+
+Uses i686-linux-gnu and a BIOS bzImage stored as Image. Minimum CPU and physical validation remain pending.
+
+[Guía específica / Platform guide](architectures/x86/README.md) · [main](https://github.com/Dirix24/Kernel-NC/tree/main) · [develop](https://github.com/Dirix24/Kernel-NC/tree/develop)
 
 [Español](#español) · [English](#english) · [Descargas / Releases](https://github.com/Dirix24/Kernel-NC/releases)
 
