@@ -37,3 +37,5 @@
 Se organizaron las portadas bilingües de las ramas permanentes y se documentó su sincronización. RC3 conserva su condición experimental y la evidencia del bloqueo RCU.
 
 Added bilingual landing pages for permanent branches and documented synchronization. RC3 retains its experimental status and RCU incident evidence.
+
+- Precisado el alcance de Kernel-NC como componente independiente del sistema y del escritorio. / Clarified the scope of Kernel-NC as a distribution-independent kernel component.

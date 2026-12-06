@@ -17,3 +17,11 @@ Después de integrar, haz `git fetch origin`. Si la rama solo está atrasada, si
 - Use narrowly scoped temporary branches. Delete a branch only after confirming that its tip is reachable from `main`, that it is neither the source nor the target of an open PR, and that relevant evidence is backed up.
 
 After integration, fetch the remote. Use `git merge --ff-only origin/main` when the branch is only behind. If the branch diverged because it has a platform landing page or outstanding work, use a synchronization PR from `main`, review the diff and retain the platform page. Keep tags, manifests and CI evidence. Use `[skip ci]` for documentation-only changes when no required check is needed.
+
+## Protección y revisión / Protection and review
+
+La consulta pública del 6 de diciembre de 2026 mostró `protected: false` y ninguna regla activa para `main` y `develop`. El procedimiento acordado es revisar el PR y sus comprobaciones antes de fusionar. Las reglas propuestas para ambas ramas exigen PR, impiden el borrado y el force-push, y permiten sincronización mediante commits de integración. Activarlas requiere permisos de administración.
+
+Para eliminar una rama temporal, verifica su puntero remoto, comprueba `git merge-base --is-ancestor origin/RAMA origin/main`, revisa PR abiertos y conserva los registros y artefactos relevantes fuera de la rama. Vuelve a verificar el puntero antes de borrar. Un fallo de autenticación detiene el borrado.
+
+The public API showed `protected: false` and no active rules for `main` and `develop` on 6 December 2026. Review PRs and their checks before merging. The proposed rules require PRs and block deletions and force pushes on both branches. A repository administrator must activate them. Before deleting a temporary branch, verify its latest remote tip and ancestry, check open PRs and preserve relevant evidence outside the branch.
