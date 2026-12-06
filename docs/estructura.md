@@ -21,4 +21,4 @@ AMD64 tiene paquetes Debian y evidencia de arranque, almacenamiento, red, Secure
 
 AMD64 has Debian packages and evidence for boot, storage, networking, laboratory Secure Boot and virtual audio. Physical boot of an earlier experimental ISO on the ASUS was recorded separately. AMD64 RC3 remains on hold pending the full-ISO RCU investigation, visible desktop and physical tests. The other six architectures have QEMU profiles with artifacts and functional tests. Physical compatibility and signed-distribution policy remain pending for those profiles.
 
-[Evidencias / Evidence](evidencias-universal.md) · [RC3](rc3-amd64-evidencias.md) · [Contrato para distribuciones / Distribution integration](integracion-distribuciones.md) · [Licencia / License](../COPYING)
+[Evidencias / Evidence](evidencias-universal.md) · [RC3](https://github.com/Dirix24/Kernel-NC/blob/main/docs/rc3-amd64-evidencias.md) · [Contrato para distribuciones / Distribution integration](integracion-distribuciones.md) · [Licencia / License](../COPYING)

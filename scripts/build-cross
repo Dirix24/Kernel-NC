@@ -3,27 +3,12 @@
 set -euo pipefail
 export LC_ALL=C TZ=UTC
 cd "$(dirname "$0")/.."
-(( $# == 2 )) || { echo 'Uso: scripts/build-cross arm64|riscv64|x86|arm32|powerpc|loongarch64 DIRECTORIO_NUEVO' >&2; exit 2; }
+(( $# == 2 )) || { echo 'Uso: scripts/build-cross powerpc DIRECTORIO_NUEVO' >&2; exit 2; }
 arch=$1
 profile=virt
 config=defconfig
 image_target=Image
 case "$arch" in
-    arm64) karch=arm64; prefix=aarch64-linux-gnu- ;;
-    riscv64) karch=riscv; prefix=riscv64-linux-gnu- ;;
-    x86)
-        karch=x86
-        prefix=i686-linux-gnu-
-        config=i386_defconfig
-        image_target=bzImage
-        profile=pc
-        ;;
-    arm32)
-        karch=arm
-        prefix=arm-linux-gnueabihf-
-        config=multi_v7_defconfig
-        image_target=zImage
-        ;;
     powerpc)
         karch=powerpc
         prefix=powerpc64le-linux-gnu-
@@ -32,13 +17,7 @@ case "$arch" in
         image_path=vmlinux
         profile=pseries
         ;;
-    loongarch64)
-        karch=loongarch
-        prefix=loongarch64-linux-gnu-
-        config=loongson3_defconfig
-        image_target=vmlinuz.efi
-        ;;
-    *) echo 'Arquitectura sin perfil de compilación cruzada' >&2; exit 2 ;;
+    *) echo 'Esta rama solo contiene el perfil powerpc' >&2; exit 2 ;;
 esac
 command -v "${prefix}gcc" >/dev/null
 out=$(realpath -m -- "$2")

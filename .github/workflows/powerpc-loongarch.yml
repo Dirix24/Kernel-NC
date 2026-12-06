@@ -2,9 +2,9 @@ name: POWER y LoongArch64 experimentales
 on:
   workflow_dispatch:
   pull_request:
+    branches: [powerpc]
     paths:
       - 'architectures/powerpc/**'
-      - 'architectures/loongarch64/**'
       - 'scripts/build-cross'
       - 'tests/cross-init.c'
       - 'upstream/**'
@@ -25,15 +25,6 @@ jobs:
             board: pseries
             uart: hvc0
             extra_packages: qemu-system-ppc
-          - arch: loongarch64
-            machine: loongarch64
-            tools: loongarch64-linux-gnu
-            libc: loong64
-            emulator: loongarch64
-            board: virt
-            uart: ttyS0
-            extra_packages: qemu-system-misc qemu-efi-loongarch64
-            firmware: /usr/share/qemu-efi-loongarch64/QEMU_EFI.fd
     runs-on: ubuntu-24.04
     container: debian:13
     timeout-minutes: 90

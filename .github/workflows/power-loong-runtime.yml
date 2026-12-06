@@ -2,6 +2,7 @@ name: POWER y LoongArch64 memoria, almacenamiento, red y módulos
 on:
   workflow_dispatch:
   pull_request:
+    branches: [powerpc]
     paths:
       - 'tests/cross-runtime.c'
       - '.github/workflows/power-loong-runtime.yml'
@@ -24,17 +25,6 @@ jobs:
             module: nf_log_syslog
             packages: qemu-system-ppc
             manifest: c9b360d7a90e9f2d1bd97dd75f469dd90a4cfbdf9cb5caa1001282e7ffac1687
-          - arch: loongarch64
-            machine: loongarch64
-            emulator: loongarch64
-            board: virt
-            tools: loongarch64-linux-gnu
-            libc: loong64
-            uart: ttyS0
-            module: veth
-            packages: qemu-system-misc qemu-efi-loongarch64
-            firmware: /usr/share/qemu-efi-loongarch64/QEMU_EFI.fd
-            manifest: ff10351892a60329d9169e2e94881b15a39a838e2c7d6c9450709151f4c5c860
     runs-on: ubuntu-24.04
     container: debian:13
     timeout-minutes: 18
