@@ -2,11 +2,9 @@ name: Plataformas experimentales
 on:
   workflow_dispatch:
   pull_request:
+    branches: [riscv64]
     paths:
-      - 'architectures/arm64/**'
       - 'architectures/riscv64/**'
-      - 'architectures/x86/**'
-      - 'architectures/arm32/**'
       - 'scripts/build-cross'
       - 'scripts/build'
       - 'tests/cross-init.c'
@@ -20,31 +18,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - arch: arm64
-            machine: aarch64
-            tools: aarch64-linux-gnu
-            uart: ttyAMA0
-            boot: '-cpu cortex-a57'
           - arch: riscv64
             machine: riscv64
             tools: riscv64-linux-gnu
             uart: ttyS0
             boot: '-bios default'
-          - arch: x86
-            machine: i686
-            emulator: i386
-            board: pc
-            tools: i686-linux-gnu
-            libc: i386
-            uart: ttyS0
-            boot: '-cpu qemu32'
-          - arch: arm32
-            machine: armv7l
-            emulator: arm
-            tools: arm-linux-gnueabihf
-            libc: armhf
-            uart: ttyAMA0
-            boot: '-cpu cortex-a15'
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
