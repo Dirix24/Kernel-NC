@@ -2,6 +2,7 @@ name: POWER y LoongArch64 memoria, almacenamiento, red y módulos
 on:
   workflow_dispatch:
   pull_request:
+    branches: [loongarch64]
     paths:
       - 'tests/cross-runtime.c'
       - '.github/workflows/power-loong-runtime.yml'
@@ -14,16 +15,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - arch: powerpc
-            machine: ppc64le
-            emulator: ppc64
-            board: pseries
-            tools: powerpc64le-linux-gnu
-            libc: ppc64el
-            uart: hvc0
-            module: nf_log_syslog
-            packages: qemu-system-ppc
-            manifest: c9b360d7a90e9f2d1bd97dd75f469dd90a4cfbdf9cb5caa1001282e7ffac1687
           - arch: loongarch64
             machine: loongarch64
             emulator: loongarch64

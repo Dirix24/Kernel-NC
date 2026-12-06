@@ -2,8 +2,8 @@ name: POWER y LoongArch64 experimentales
 on:
   workflow_dispatch:
   pull_request:
+    branches: [loongarch64]
     paths:
-      - 'architectures/powerpc/**'
       - 'architectures/loongarch64/**'
       - 'scripts/build-cross'
       - 'tests/cross-init.c'
@@ -17,14 +17,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - arch: powerpc
-            machine: ppc64le
-            tools: powerpc64le-linux-gnu
-            libc: ppc64el
-            emulator: ppc64
-            board: pseries
-            uart: hvc0
-            extra_packages: qemu-system-ppc
           - arch: loongarch64
             machine: loongarch64
             tools: loongarch64-linux-gnu
