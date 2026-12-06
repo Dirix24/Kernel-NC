@@ -7,7 +7,7 @@
 5. **Distribución y seguridad**. Mantener paquetes, fuentes, manifiestos y claves de firma identificables. Verificar cadena EFI, revocación y recuperación física antes de declarar estabilidad.
 6. **Integración**. Mantener MAJIX OS como prueba experimental independiente. Documentar la futura integración con Ruist OS y los requisitos de medios con binarios separados por arquitectura.
 
-Consulta los [resultados actuales](docs/arquitecturas.md) y los [criterios de aceptación pendientes](docs/pendientes.md).
+Consulta los [resultados actuales](docs/arquitecturas.md) y los [criterios de aceptación pendientes](https://github.com/Dirix24/Kernel-NC/blob/main/docs/pendientes.md).
 
 ## Próximas validaciones Universal
 

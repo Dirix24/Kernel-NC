@@ -4,8 +4,10 @@ set -euo pipefail
 export LC_ALL=C TZ=UTC
 cd "$(dirname "$0")/.."
 root=$PWD
-mode=${1:-deb}
-case "$mode" in verify|image|deb|secure-deb|upstream) ;; *) echo 'Uso: scripts/build [verify|image|deb|secure-deb|upstream]' >&2; exit 2 ;; esac
+if (( $# != 1 )) || [[ $1 != verify ]]; then
+    echo 'Uso: scripts/build verify' >&2
+    exit 2
+fi
 version=$(<upstream/version)
 [[ $version =~ ^6\.12\.[0-9]+$ ]]
 fingerprint=647F28654894E3BD457199BE38DBBDC86092693E
@@ -28,97 +30,3 @@ xz -dc "$work/$archive.tar.xz" | gpg --batch --status-fd 1 --verify "$work/$arch
 awk -v key="$fingerprint" '$2 == "VALIDSIG" && $NF == key { valid=1 } END { exit !valid }' "$work/signature.status"
 (cd "$work"; sha256sum "$archive.tar.xz" > upstream.sha256)
 (cd "$work"; sha256sum --strict -c "$root/upstream/SHA256SUMS")
-[[ $mode != verify ]] || exit 0
-tar -xJf "$work/$archive.tar.xz" -C "$work"
-
-export ARCH=x86_64 LOCALVERSION=-kernel-nc-alpha
-export SOURCE_DATE_EPOCH=1795996800
-export KBUILD_BUILD_TIMESTAMP="$(date -u -d "@$SOURCE_DATE_EPOCH")"
-export KBUILD_BUILD_USER=kernel-nc KBUILD_BUILD_HOST=build KBUILD_BUILD_VERSION=1
-export KDEB_PKGVERSION="$version-0.1.0~alpha3.1"
-source_dir="$work/$archive"
-if [[ $mode == deb || $mode == secure-deb ]]; then
-    patch_file=patches/debian-changelog-source-date-epoch.patch
-    sha256sum "$patch_file" > "$work/packaging-patch.log"
-    patch --directory="$source_dir" --strip=1 --forward --batch --fuzz=0 < "$patch_file"
-fi
-# Objtool is packaged with DWARF in linux-headers. Normalize the private
-# staging path in host-tool debug information, including its libsubcmd.
-kmake=(make -C "$source_dir"
-       "HOSTCFLAGS=${HOSTCFLAGS:+$HOSTCFLAGS }-fdebug-prefix-map=$source_dir=.")
-fragments=(
-    architectures/amd64/base.config
-    architectures/amd64/hardening.config
-    architectures/amd64/devices.config
-    profiles/universal.config
-)
-if [[ $mode == upstream ]]; then
-    export LOCALVERSION=
-elif [[ $mode == secure-deb ]]; then
-    export LOCALVERSION=-rc3-secure-kernel-nc-alpha
-    export KDEB_PKGVERSION="$version-0.1.0~rc3"
-    fragments+=(architectures/amd64/secure.config)
-    # The fresh source tree generates a private signing key for this build only.
-    trap 'rm -f -- "$source_dir/certs/signing_key.pem"' EXIT
-fi
-"${kmake[@]}" x86_64_defconfig
-if [[ $mode != upstream ]]; then
-    "$source_dir/scripts/kconfig/merge_config.sh" -m -O "$source_dir" \
-        "$source_dir/.config" "${fragments[@]}"
-    "$source_dir/scripts/config" --file "$source_dir/.config" --disable LOCALVERSION_AUTO --set-str LOCALVERSION ""
-    "${kmake[@]}" olddefconfig
-    for fragment in "${fragments[@]}"; do
-        printf '[%s]\n' "$fragment"
-        while IFS= read -r setting; do
-            [[ $setting == CONFIG_* ]] || continue
-            if ! grep -Fxq "$setting" "$source_dir/.config"; then
-                printf '%s: Kconfig no conservó %s\n' "$fragment" "$setting" >&2
-                exit 1
-            fi
-            printf '%s\n' "$setting"
-        done < "$fragment"
-    done > "$work/kconfig.log"
-    cat "$work/kconfig.log"
-fi
-jobs=${JOBS:-$(nproc)}
-case "$mode" in
-    deb|secure-deb) target=bindeb-pkg ;;
-    image) target=all ;;
-    upstream) target=bzImage ;;
-esac
-"${kmake[@]}" -j "$jobs" "$target"
-if [[ $mode == deb || $mode == secure-deb ]]; then
-    changelog_timestamp=$(dpkg-parsechangelog --file="$source_dir/debian/changelog" -S Timestamp)
-    if [[ $changelog_timestamp != "$SOURCE_DATE_EPOCH" ]]; then
-        printf 'Fecha de changelog inesperada: %s\n' "$changelog_timestamp" >&2
-        exit 1
-    fi
-    printf 'SOURCE_DATE_EPOCH=%s\n' "$changelog_timestamp"
-fi
-if [[ $mode == secure-deb ]]; then
-    tests/build-module-policy "$source_dir" "$work/module-policy"
-    for package in "$work"/*.deb; do
-        dpkg-deb --fsys-tarfile "$package" | tar -tf - > "$work/package-files"
-        if grep -Eq '(^|/)signing_key\.pem$' "$work/package-files"; then
-            echo "El paquete contiene una clave de firma privada: $package" >&2
-            exit 1
-        fi
-    done
-    rm -f -- "$work/package-files"
-fi
-cp "$source_dir/arch/x86/boot/bzImage" "$source_dir/.config" "$work/"
-(
-    cd "$work"
-    files=(bzImage .config)
-    if [[ $mode == deb || $mode == secure-deb ]]; then
-        shopt -s nullglob
-        packages=(linux-image-*.deb)
-        (( ${#packages[@]} > 0 ))
-        files+=(*.deb)
-    fi
-    if [[ $mode == secure-deb ]]; then
-        files+=(module-policy/*.ko)
-    fi
-    sha256sum "${files[@]}" > SHA256SUMS
-)
-echo "Compilación completada: $work"

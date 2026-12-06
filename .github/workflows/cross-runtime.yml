@@ -2,6 +2,7 @@ name: Plataformas virtuales memoria, almacenamiento, red y módulos
 on:
   workflow_dispatch:
   pull_request:
+    branches: [arm64]
     paths:
       - 'tests/cross-runtime.c'
       - '.github/workflows/cross-runtime.yml'
@@ -20,34 +21,6 @@ jobs:
             uart: ttyAMA0
             boot: '-cpu cortex-a57'
             manifest: cd2d2af3c3900236b7d138a466f070de7897a6f1f7322b6fed301cad475c1c7c
-          - arch: riscv64
-            machine: riscv64
-            tools: riscv64-linux-gnu
-            uart: ttyS0
-            boot: '-bios default'
-            manifest: c97e429232c72d8356e652da1dda5f5e8e8f4402d393aee8f240336a324120e8
-          - arch: x86
-            machine: i686
-            emulator: i386
-            board: pc
-            tools: i686-linux-gnu
-            libc: i386
-            uart: ttyS0
-            boot: '-cpu qemu32'
-            run: 47512309744
-            module: nf_log_syslog
-            manifest: 2a997385865d3d8cf4182872113eabe198063cc3267ebbfa195a1fbfc0062db3
-          - arch: arm32
-            machine: armv7l
-            emulator: arm
-            board: virt,highmem=off
-            tools: arm-linux-gnueabihf
-            libc: armhf
-            uart: ttyAMA0
-            boot: '-cpu cortex-a15'
-            run: 47512309744
-            module: qrtr
-            manifest: ce8356eff543966b8e15b74a87a1c65e5cbc1c243f88589bb8e82322bc8a7440
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
