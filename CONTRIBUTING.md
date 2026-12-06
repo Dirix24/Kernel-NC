@@ -15,3 +15,5 @@ Para cambios de audio, conserva la identidad del kernel y del medio Live, y regi
 Consulta el [flujo de ramas](docs/ramas.md), aporta logs vinculados al SHA-256 y distingue configuración, funcionamiento virtual y validación física.
 
 Follow the [branch workflow](docs/ramas.md), tie logs to artifact checksums and distinguish configuration, virtual functionality and physical validation.
+
+`git diff --name-only` ayuda a detectar cambios fuera del alcance del PR. Si cambias rutas, revisa sus llamadas en CI, scripts y documentación. Preserva la independencia respecto a distribuciones y escritorios. / Check PR scope with `git diff --name-only`, trace path references before moving files, and preserve independence from distributions and desktops.
