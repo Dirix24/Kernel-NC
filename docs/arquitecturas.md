@@ -21,7 +21,7 @@ Linux 6.12 LTS es la fuente común. Para ARM64 y RISC-V usa `scripts/build-cross
 
 `scripts/architecture` identifica la arquitectura del kernel en ejecución. `scripts/architecture --check-deb PAQUETE` comprueba el ABI Debian antes de que el operador instale manualmente. `scripts/architecture --select-deb DIRECTORIO` selecciona un único paquete compatible verificado por SHA-256. El firmware y el gestor de arranque deben elegir un binario nativo de la máquina. En cada kernel, modalias, udev y la carga de firmware de Linux se ocupan de la detección de dispositivos. Una imagen multiarquitectura deberá ofrecer entradas nativas separadas y conservar las políticas de confianza de cada plataforma.
 
-Main es la referencia común. Cada rama de arquitectura avanza desde main sin force-push. Los cambios compartidos regresan a main mediante PR y se propagan a las ramas de plataforma mediante fast-forward si no divergen, o mediante una fusión revisada si ya contienen trabajo propio. Cada rama conserva su guía en `architectures/PLATAFORMA/README.md`. Una rama reservada para una plataforma pendiente solo indica su línea de trabajo.
+Main y develop reúnen todas las plataformas. Las ramas de arquitectura conservan un perfil cada una. Consulta el [procedimiento de sincronización selectiva](ramas.md).
 
 Antes de eliminar ramas antiguas, compara sus commits con main, revisa PR abiertos y conserva etiquetas, artefactos y evidencias. Solicita autorización expresa para cada grupo que se vaya a eliminar. Conserva RC1.
 
