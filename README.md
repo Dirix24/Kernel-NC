@@ -1,4 +1,10 @@
-# Kernel-NC Universal
+# Kernel-NC Universal · LoongArch64 / QEMU virt
+
+Usa loongarch64-linux-gnu, la464 y firmware EFI de Debian. Image es una imagen EFI comprimida.
+
+Uses loongarch64-linux-gnu, la464 and Debian EFI firmware. Image is a compressed EFI image.
+
+[Guía específica / Platform guide](architectures/loongarch64/README.md) · [main](https://github.com/Dirix24/Kernel-NC/tree/main) · [develop](https://github.com/Dirix24/Kernel-NC/tree/develop)
 
 [Español](#español) · [English](#english) · [Descargas / Releases](https://github.com/Dirix24/Kernel-NC/releases)
 
