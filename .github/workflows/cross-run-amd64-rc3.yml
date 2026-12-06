@@ -2,6 +2,7 @@ name: AMD64 RC3 resistencia sobre artefacto exacto
 on:
   workflow_dispatch:
   pull_request:
+    branches: [amd64]
     paths:
       - '.github/workflows/cross-run-amd64-rc3.yml'
 permissions:

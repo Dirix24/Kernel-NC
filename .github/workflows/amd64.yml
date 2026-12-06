@@ -1,21 +1,14 @@
 name: AMD64 Universal
 on:
   push:
-    branches: [main]
+    branches: [amd64]
   pull_request:
+    branches: [amd64]
     types: [opened, synchronize, reopened]
     paths-ignore:
       - '**/*.md'
-      - 'architectures/arm64/**'
-      - 'architectures/riscv64/**'
-      - 'architectures/x86/**'
-      - 'architectures/arm32/**'
-      - 'architectures/powerpc/**'
-      - 'architectures/loongarch64/**'
-      - 'scripts/build-cross'
       - 'scripts/architecture'
       - 'tests/select-deb'
-      - 'tests/cross-*.c'
       - '.github/workflows/cross*.yml'
       - '.github/workflows/powerpc-loongarch.yml'
       - '.github/workflows/amd64-rcu.yml'

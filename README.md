@@ -10,36 +10,18 @@ AMD64 Debian packages and a secure profile. RC3 CI verified OVMF Secure Boot, lo
 
 ## Español
 
-Kernel-NC Universal es un proyecto experimental de Dirix24 basado en Linux 6.12.120 LTS. Comparte herramientas, verificaciones y perfiles de seguridad. Cada arquitectura tiene su propio binario, módulos y requisitos de arranque. El proyecto prepara kernels auditables que MAJIX OS, Ruist OS y otras distribuciones compatibles pueden integrar en sistemas Live e instalables. Kernel-NC es el núcleo modular, no un sistema operativo completo. Es independiente de la distribución, de KDE Plasma y de cualquier interfaz gráfica o aplicación.
+Esta rama contiene el perfil AMD64 de Kernel-NC. Incluye la configuración Intel/AMD x86-64, las herramientas Debian y los workflows de arranque, firma y diagnóstico.
 
-AMD64 ofrece paquetes Debian y pruebas de almacenamiento, red, controladores gráficos y audio, UEFI y recuperación. RC1 y RC2 son prereleases de laboratorio. RC3 está retenida: aprobó dos horas sobre el paquete exacto y los controles mínimos TCG/KVM, mientras siguen abiertas la incidencia RCU en la ISO completa, el escritorio visible y el audio físico. Los otros seis perfiles compilaron y superaron pruebas de CPU, memoria, ext4, red y módulos en QEMU. Su validación física y sus políticas de distribución firmada tienen alcance propio. [Matriz de evidencias](docs/evidencias-universal.md) · [RC3](docs/rc3-amd64-evidencias.md) · [RCU](docs/investigacion-rcu.md)
+Usa Debian o Ubuntu AMD64 con las [dependencias de compilación](docs/guia.md). Ejecuta `scripts/build verify` para comprobar Linux upstream y `scripts/build secure-deb` para preparar los paquetes de laboratorio con firma de módulos y Lockdown. Verifica `SHA256SUMS`. Prueba la instalación y el arranque UEFI en una VM, con una cadena de confianza autorizada y una entrada para el kernel Debian anterior. Consulta [instalación y recuperación](docs/release-candidate-amd64.md) y [controladores y firmware](docs/controladores-amd64.md).
 
-Usa `scripts/build secure-deb` para AMD64 o `scripts/build-cross ARQUITECTURA DIRECTORIO_NUEVO` para los perfiles cruzados. Verifica los manifiestos antes de extraer o instalar. Prueba los paquetes AMD64 en una VM, conserva el kernel Debian anterior y verifica la cadena de arranque autorizada por el operador. Los firmantes de CI son de laboratorio. El firmware se obtiene de la distribución con sus licencias. [Compilación](docs/guia.md) · [Instalación y recuperación](docs/release-candidate-amd64.md) · [Controladores](docs/controladores-amd64.md) · [Integración Live](docs/integracion-distribuciones.md)
+RC3 permanece retenida. Las pruebas publicadas corresponden a los artefactos identificados en el [expediente RC3](docs/rc3-amd64-evidencias.md). La validación física sigue pendiente.
 
 ## English
 
-Kernel-NC Universal is an experimental Dirix24 project based on Linux 6.12.120 LTS. It shares build tools, validation and security profiles across platforms. Each architecture has its own binary, modules and boot requirements. MAJIX OS, Ruist OS and other compatible distributions can use it as an auditable kernel for live and installable systems. Kernel-NC is the modular kernel component, not a complete operating system. It is independent of distributions, KDE Plasma and other desktops or applications.
+This is the AMD64 profile of Kernel-NC. It includes the Intel/AMD x86-64 configuration, Debian tooling and boot, signing and diagnostic workflows.
 
-AMD64 provides Debian packages and virtual storage, network, graphics, audio, UEFI and recovery coverage. RC1 and RC2 are laboratory prereleases. RC3 is on hold after the exact package passed two hours of endurance and minimal TCG/KVM controls. The full Live ISO RCU incident, visible desktop and physical audio remain open. The six other profiles passed QEMU build, boot, CPU, memory, ext4, networking and module checks. Physical compatibility and signed distribution remain platform-specific. [Evidence matrix](docs/evidencias-universal.md) · [RC3 evidence](docs/rc3-amd64-evidencias.md)
+Use Debian or Ubuntu AMD64 with the [build dependencies](docs/guia.md). Run `scripts/build verify` to verify upstream Linux and `scripts/build secure-deb` to produce the lab packages with module signing and lockdown. Check `SHA256SUMS`. Test installation and UEFI boot in a VM with an authorized trust chain and a boot entry for the previous Debian kernel. See [installation and recovery](docs/release-candidate-amd64.md) and [drivers and firmware](docs/controladores-amd64.md).
 
-Use `scripts/build secure-deb` for AMD64 or `scripts/build-cross ARCH NEW_DIRECTORY` for the cross profiles. Verify the SHA-256 manifest before extraction or installation. Trial AMD64 packages in a disposable VM, retain the previous Debian boot entry and use an operator-authorized boot chain. CI signing keys are for laboratory validation. Obtain firmware through the distribution under its applicable licenses. [Build guide](docs/guia.md) · [Installation and recovery](docs/release-candidate-amd64.md) · [Drivers](docs/controladores-amd64.md)
+RC3 remains on hold. Earlier results apply to the artifacts identified in the [RC3 evidence record](docs/rc3-amd64-evidencias.md). Physical validation is pending.
 
-Consulta la [estructura y el alcance de compatibilidad / repository layout and compatibility scope](docs/estructura.md).
-
-## Ramas y perfiles / Branches and profiles
-
-| Rama / Branch | Guía / Guide |
-| --- | --- |
-| [`main`](https://github.com/Dirix24/Kernel-NC/tree/main) | Árbol universal / Universal integration |
-| [`develop`](https://github.com/Dirix24/Kernel-NC/tree/develop) | Desarrollo general / General development |
-| [`amd64`](https://github.com/Dirix24/Kernel-NC/tree/amd64) | [x86-64 Intel/AMD](architectures/amd64/README.md) |
-| [`arm64`](https://github.com/Dirix24/Kernel-NC/tree/arm64) | [AArch64 / QEMU virt](architectures/arm64/README.md) |
-| [`riscv64`](https://github.com/Dirix24/Kernel-NC/tree/riscv64) | [RISC-V 64 / QEMU virt](architectures/riscv64/README.md) |
-| [`x86`](https://github.com/Dirix24/Kernel-NC/tree/x86) | [i686 / QEMU pc](architectures/x86/README.md) |
-| [`arm32`](https://github.com/Dirix24/Kernel-NC/tree/arm32) | [ARMv7 hard-float / QEMU virt](architectures/arm32/README.md) |
-| [`powerpc`](https://github.com/Dirix24/Kernel-NC/tree/powerpc) | [POWER ppc64le / pSeries](architectures/powerpc/README.md) |
-| [`loongarch64`](https://github.com/Dirix24/Kernel-NC/tree/loongarch64) | [LoongArch64 / QEMU virt](architectures/loongarch64/README.md) |
-
-[Flujo de ramas / Branch workflow](docs/ramas.md) · [Contribuciones / Contributing](CONTRIBUTING.md) · [Seguridad / Security](SECURITY.md) · [Historial / Changelog](CHANGELOG.md) · [Hoja de ruta / Roadmap](ROADMAP.md)
-
-El proyecto publica scripts y configuraciones bajo GPL-2.0-only. Linux y el firmware conservan sus licencias y atribuciones. / Project scripts and configurations use GPL-2.0-only. Linux and firmware retain their respective licenses and attributions. [COPYING](COPYING) · [Manifiestos / Checksums](docs/manifiestos-universal.md)
+[Sincronización / Synchronization](docs/ramas.md) · [Seguridad / Security](SECURITY.md) · [GPLv2](COPYING)
