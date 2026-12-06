@@ -2,26 +2,24 @@
 
 ## Español
 
-- `main` reúne todas las plataformas y los cambios revisados.
-- `develop` coordina cambios generales. Basa los cambios en su estado actualizado y usa un PR a `develop`; promueve los cambios revisados a `main` mediante otro PR.
-- Las siete ramas de arquitectura llevan el árbol universal y su portada específica. Basa cambios de plataforma en su rama, localiza configuraciones en `architectures/<plataforma>/` e integra por PR en `develop` antes de promoverlos.
-- Usa ramas temporales con alcance concreto. Antes de eliminarlas, verifica que su HEAD es ancestro de `main`, que carecen de PR abiertos como origen o destino y que los registros relevantes están respaldados.
-
-Después de integrar, haz `git fetch origin`. Si la rama solo está atrasada, sincronízala con `git merge --ff-only origin/main`. Si contiene su portada propia o cambios pendientes y ya diverge, abre un PR de sincronización desde `main`; revisa el diff, conserva la portada específica y resuelve conflictos por commits ordinarios. Mantén registros de CI, manifests y etiquetas. Usa `[skip ci]` solo para cambios exclusivamente documentales cuando el repositorio no necesite una comprobación obligatoria.
+- `main` es la referencia universal. `develop` conserva el mismo alcance y recibe PR de desarrollo general antes de promoverlos a `main`.
+- Las siete ramas de plataforma conservan una sola carpeta en `architectures/` y las herramientas, pruebas y workflows de su perfil. Su compilación parte de ese checkout y de Linux upstream verificado.
+- Para devolver un cambio de plataforma al árbol universal, abre un PR a `develop` con los commits pertinentes aplicados sobre una rama temporal creada desde `develop`. Excluye el commit de separación y las adaptaciones exclusivas de la rama.
+- Para enviar una mejora desde `main` a una plataforma, crea una rama temporal desde la plataforma, revisa los archivos de cada commit candidato con `git show --stat SHA` y aplica los commits acotados con `git cherry-pick -x SHA`. Si un commit abarca varias plataformas, aplica manualmente el cambio pertinente y registra el SHA de origen. Conserva los filtros locales de CI y la portada.
+- Antes de abrir el PR hacia la plataforma, comprueba con `git ls-tree --name-only HEAD:architectures` que solo aparece su directorio. Revisa el diff, la selección de compilador y Kconfig, las referencias de CI y los enlaces. Las fusiones completas desde ramas universales pueden reintroducir plataformas y están excluidas de este flujo.
+- Elimina ramas temporales verificando antes el HEAD remoto, los PR abiertos y el respaldo de registros. Conserva la rama histórica `validation/amd64-alpha3-evidence` junto con el PR #15.
 
 ## English
 
-- `main` carries all platforms and reviewed changes.
-- Use `develop` for shared development. Branch from its updated tip and open a PR into `develop`; promote reviewed changes to `main` through another PR.
-- Architecture branches carry the universal tree and a platform-specific landing page. Base platform work on the relevant branch, keep platform settings in `architectures/<platform>/`, review the changes in `develop`, then promote them.
-- Use narrowly scoped temporary branches. Delete a branch only after confirming that its tip is reachable from `main`, that it is neither the source nor the target of an open PR, and that relevant evidence is backed up.
-
-After integration, fetch the remote. Use `git merge --ff-only origin/main` when the branch is only behind. If the branch diverged because it has a platform landing page or outstanding work, use a synchronization PR from `main`, review the diff and retain the platform page. Keep tags, manifests and CI evidence. Use `[skip ci]` for documentation-only changes when no required check is needed.
+- `main` is the universal source of record. `develop` has the same scope and receives shared development PRs before promotion to `main`.
+- Each of the seven platform branches keeps one directory under `architectures/` and its own build tools, fixtures and workflows. Builds use that checkout and verified upstream Linux.
+- To upstream platform work, open a PR into `develop` with the relevant commits applied to a temporary branch based on `develop`. Exclude the split commit and branch-only adaptations.
+- To bring a change from `main` to a platform, start a temporary branch from that platform, inspect each candidate using `git show --stat SHA`, and apply scoped commits with `git cherry-pick -x SHA`. For changes spanning multiple platforms, port the relevant changes and record the source SHA. Preserve local CI filters and the platform landing page.
+- Before opening a platform PR, use `git ls-tree --name-only HEAD:architectures` to confirm that only its directory is present. Review the diff, toolchain and Kconfig selection, CI references and links. Whole-branch merges from universal branches can restore other platforms and are excluded from this process.
+- Before deleting a temporary branch, check its remote tip, open PRs and evidence backups. Retain the historical `validation/amd64-alpha3-evidence` branch and PR #15.
 
 ## Protección y revisión / Protection and review
 
-La consulta pública del 6 de diciembre de 2026 mostró `protected: false` y ninguna regla activa para `main` y `develop`. El procedimiento acordado es revisar el PR y sus comprobaciones antes de fusionar. Las reglas propuestas para ambas ramas exigen PR, impiden el borrado y el force-push, y permiten sincronización mediante commits de integración. Activarlas requiere permisos de administración.
+La consulta pública del 6 de diciembre de 2026 no mostró protección activa para `main` ni `develop`. El procedimiento acordado requiere revisar los PR y sus comprobaciones. La activación de reglas de protección corresponde a un administrador.
 
-Para eliminar una rama temporal, verifica su puntero remoto, comprueba `git merge-base --is-ancestor origin/RAMA origin/main`, revisa PR abiertos y conserva los registros y artefactos relevantes fuera de la rama. Vuelve a verificar el puntero antes de borrar. Un fallo de autenticación detiene el borrado.
-
-The public API showed `protected: false` and no active rules for `main` and `develop` on 6 December 2026. Review PRs and their checks before merging. The proposed rules require PRs and block deletions and force pushes on both branches. A repository administrator must activate them. Before deleting a temporary branch, verify its latest remote tip and ancestry, check open PRs and preserve relevant evidence outside the branch.
+The public API showed no active protection for `main` or `develop` on 6 December 2026. Project practice requires reviewing PRs and their checks. A repository administrator can enable protection rules.
